@@ -3,13 +3,13 @@
  * @module
  */
 
-/** A Baseforge backend service as shown in Studio. */
+/** A Baseveo backend service as shown in Studio. */
 export interface PlatformService {
   readonly name: string;
   readonly label: string;
 }
 
-/** Every service of a Baseforge project. */
+/** Every service of a Baseveo project. */
 export const platformServices = [
   { name: 'auth', label: 'Authentification' },
   { name: 'rest', label: 'Base de données' },

@@ -5,7 +5,7 @@ import { platformServices } from './services/platformServices';
 export function App() {
   return (
     <main>
-      <h1>Baseforge Studio</h1>
+      <h1>Baseveo Studio</h1>
       <ServiceList services={platformServices} />
     </main>
   );

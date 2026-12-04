@@ -1,6 +1,6 @@
-# baseforge-studio
+# baseveo-studio
 
-Dashboard web de Baseforge : tables, utilisateurs, fichiers, politiques d'accès, logs.
+Dashboard web de Baseveo : tables, utilisateurs, fichiers, politiques d'accès, logs.
 
 ## Lancer
 

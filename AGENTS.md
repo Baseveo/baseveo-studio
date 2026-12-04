@@ -1,6 +1,6 @@
-# baseforge-studio
+# baseveo-studio
 
-Dashboard React (Vite) de Baseforge. Il passe par le SDK `@baseforge/baseforge-js` et le gateway, jamais directement par les services.
+Dashboard React (Vite) de Baseveo. Il passe par le SDK `@baseveo/baseveo-js` et le gateway, jamais directement par les services.
 
 ## Commandes
 
