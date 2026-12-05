@@ -15,3 +15,7 @@ pnpm check
 ```
 
 Lance Prettier, ESLint, le type-check, Vitest puis le build Vite.
+
+## Licence
+
+Apache-2.0, voir `LICENSE`. Contributions signées avec `git commit -s` (DCO), voir `baseveo-docs/CONTRIBUTING.md`.
