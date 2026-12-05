@@ -196,3 +196,15 @@ td.actions {
   font-family: ui-monospace, monospace;
   margin-bottom: 0.25rem;
 }
+
+label.checkbox {
+  flex-direction: row;
+  align-items: center;
+}
+
+.bucket-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}

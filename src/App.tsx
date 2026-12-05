@@ -8,8 +8,10 @@ import {
   saveConnection,
   type Connection,
 } from './connection/connection';
+import { FilesPage } from './files/FilesPage';
 import { SqlEditor } from './sql/SqlEditor';
 import { TablesPage } from './tables/TablesPage';
+import { UsersPage } from './users/UsersPage';
 
 interface AppProps {
   /** Where the connection is kept; sessionStorage in the browser. */
@@ -21,6 +23,8 @@ interface AppProps {
 const pages = [
   { name: 'tables', label: 'Tables' },
   { name: 'sql', label: 'Éditeur SQL' },
+  { name: 'users', label: 'Utilisateurs' },
+  { name: 'files', label: 'Fichiers' },
 ] as const;
 
 type PageName = (typeof pages)[number]['name'];
@@ -85,11 +89,10 @@ export function App({ storage = sessionStorage, fetchFunction = fetch }: AppProp
         </button>
       </header>
       <main>
-        {page === 'tables' ? (
-          <TablesPage client={client} schema={connection.schema} />
-        ) : (
-          <SqlEditor client={client} />
-        )}
+        {page === 'tables' && <TablesPage client={client} schema={connection.schema} />}
+        {page === 'sql' && <SqlEditor client={client} />}
+        {page === 'users' && <UsersPage client={client} />}
+        {page === 'files' && <FilesPage client={client} />}
       </main>
     </div>
   );

@@ -75,3 +75,78 @@ describe('createApiClient', () => {
     await expect(failure).rejects.toMatchObject({ code: 'network_error' });
   });
 });
+
+describe('user and file calls', () => {
+  it('asks the auth admin API for a page of users matching an email', async () => {
+    const fake = fakeFetch({ 'GET /auth/v1/admin/users': { body: { users: [], total: 0 } } });
+
+    await createApiClient(connection, fake.fetch).listUsers({
+      page: 2,
+      perPage: 25,
+      email: 'alice',
+    });
+
+    expect(Object.fromEntries(fake.calls[0]?.url.searchParams ?? [])).toEqual({
+      page: '2',
+      per_page: '25',
+      email: 'alice',
+    });
+  });
+
+  it('accepts the empty answer of a deletion', async () => {
+    const fake = fakeFetch({ 'DELETE /auth/v1/admin/users/user-1': { status: 204 } });
+
+    await expect(createApiClient(connection, fake.fetch).deleteUser('user-1')).resolves.toBe(
+      undefined,
+    );
+  });
+
+  it('uploads a file as it is, keeping the folders of its name', async () => {
+    const stored = {
+      bucket: 'avatars',
+      name: 'team/a b.png',
+      size: 3,
+      content_type: 'image/png',
+      created_at: '2026-12-05T10:00:00Z',
+      updated_at: '2026-12-05T10:00:00Z',
+    };
+    const fake = fakeFetch({
+      'POST /storage/v1/object/avatars/team/a%20b.png': { status: 201, body: stored },
+    });
+    const file = new Blob(['png'], { type: 'image/png' });
+
+    const uploaded = await createApiClient(connection, fake.fetch).uploadObject(
+      'avatars',
+      'team/a b.png',
+      file,
+    );
+
+    expect(uploaded).toEqual(stored);
+    expect(fake.calls[0]?.headers['Content-Type']).toBe('image/png');
+    expect(fake.calls[0]?.rawBody).toBe(file);
+  });
+
+  it('downloads the contents of a file', async () => {
+    const fake = fakeFetch({ 'GET /storage/v1/object/avatars/notes.txt': { file: 'hello' } });
+
+    const contents = await createApiClient(connection, fake.fetch).downloadObject(
+      'avatars',
+      'notes.txt',
+    );
+
+    expect(await contents.text()).toBe('hello');
+  });
+
+  it('reports a storage refusal with its code', async () => {
+    const fake = fakeFetch({
+      'DELETE /storage/v1/bucket/avatars': {
+        status: 409,
+        body: { error: 'bucket_not_empty', message: 'the bucket still holds files' },
+      },
+    });
+
+    await expect(
+      createApiClient(connection, fake.fetch).deleteBucket('avatars'),
+    ).rejects.toMatchObject({ status: 409, code: 'bucket_not_empty' });
+  });
+});

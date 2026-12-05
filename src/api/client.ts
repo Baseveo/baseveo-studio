@@ -1,19 +1,28 @@
 /**
  * HTTP client for the gateway of one Baseveo project. Studio calls the meta service for the
- * catalog and SQL, and the rest service for rows, always with the service_role key.
+ * catalog and SQL, the rest service for rows, the auth admin API for users and the storage
+ * service for files, always with the service_role key.
  * @module
  */
-import type { z } from 'zod';
+import { z } from 'zod';
 
 import type { Connection } from '../connection/connection';
 import {
+  bucketSchema,
   errorBodySchema,
   queryResponseSchema,
   rowsSchema,
+  storedObjectSchema,
   tablesResponseSchema,
+  userSchema,
+  usersResponseSchema,
+  type Bucket,
   type QueryResult,
   type Row,
+  type StoredObject,
   type Table,
+  type User,
+  type UsersPage,
 } from './schemas';
 
 /** An error answered by the gateway or a service, or a body Studio could not understand. */
@@ -52,6 +61,23 @@ export interface RowPage {
 /** Values identifying one row: its primary key columns. */
 export type RowKey = Readonly<Record<string, unknown>>;
 
+/** Options of a page of users. */
+export interface UserSearch {
+  /** 1-based page number. */
+  readonly page: number;
+  readonly perPage: number;
+  /** Keeps the users whose email holds this text; empty keeps all. */
+  readonly email: string;
+}
+
+/** Options of a page of files in a bucket. */
+export interface ObjectSearch {
+  /** Keeps the files whose name starts with this text. */
+  readonly prefix: string;
+  readonly limit: number;
+  readonly offset: number;
+}
+
 /** Calls Studio needs, bound to one project. */
 export interface ApiClient {
   listTables(schema: string): Promise<Table[]>;
@@ -60,7 +86,21 @@ export interface ApiClient {
   insertRow(table: string, values: Row): Promise<Row[]>;
   updateRow(table: string, key: RowKey, values: Row): Promise<Row[]>;
   deleteRow(table: string, key: RowKey): Promise<Row[]>;
+  listUsers(search: UserSearch): Promise<UsersPage>;
+  createUser(email: string, password: string): Promise<User>;
+  deleteUser(id: string): Promise<void>;
+  listBuckets(): Promise<Bucket[]>;
+  createBucket(id: string, isPublic: boolean): Promise<Bucket>;
+  deleteBucket(id: string): Promise<void>;
+  listObjects(bucket: string, search: ObjectSearch): Promise<StoredObject[]>;
+  /** Uploads a file; an existing file of the same name is not replaced. */
+  uploadObject(bucket: string, name: string, file: Blob): Promise<StoredObject>;
+  downloadObject(bucket: string, name: string): Promise<Blob>;
+  deleteObject(bucket: string, name: string): Promise<void>;
 }
+
+/** What a request sends: JSON, or file contents as they are. */
+type Payload = { readonly json: unknown } | { readonly file: Blob };
 
 /** Creates a client for connection. fetchFunction is replaced in tests. */
 export function createApiClient(
@@ -69,51 +109,56 @@ export function createApiClient(
 ): ApiClient {
   const baseURL = connection.url.replace(/\/+$/, '');
 
-  async function call<Schema extends z.ZodType>(
-    method: string,
-    path: string,
-    schema: Schema,
-    body?: unknown,
-  ): Promise<z.infer<Schema>> {
+  /** Sends a request and returns the response when it succeeded; throws an ApiError otherwise. */
+  async function send(method: string, path: string, payload?: Payload): Promise<Response> {
     const headers: Record<string, string> = {
       apikey: connection.serviceKey,
       // The gateway treats a bearer equal to the API key as "not signed in", so the call stays
       // service_role instead of becoming a user's.
       Authorization: `Bearer ${connection.serviceKey}`,
     };
-    if (body !== undefined) {
+    let body: string | Blob | null = null;
+    if (payload !== undefined && 'json' in payload) {
       headers['Content-Type'] = 'application/json';
+      body = JSON.stringify(payload.json);
+    } else if (payload !== undefined) {
+      headers['Content-Type'] =
+        payload.file.type === '' ? 'application/octet-stream' : payload.file.type;
+      body = payload.file;
     }
 
     let response: Response;
     try {
-      response = await fetchFunction(`${baseURL}${path}`, {
-        method,
-        headers,
-        body: body === undefined ? null : JSON.stringify(body),
-      });
+      response = await fetchFunction(`${baseURL}${path}`, { method, headers, body });
     } catch {
       throw new ApiError(0, 'network_error', `Impossible de joindre ${baseURL}.`);
     }
+    if (response.ok) {
+      return response;
+    }
 
-    const payload: unknown = await response.json().catch(() => undefined);
-    if (!response.ok) {
-      const errorBody = errorBodySchema.safeParse(payload);
-      if (errorBody.success) {
-        const { error, message, ...details } = errorBody.data;
-        throw new ApiError(response.status, error, message, details);
-      }
-      throw new ApiError(
-        response.status,
-        'unexpected_response',
-        `Réponse HTTP ${String(response.status)} inattendue.`,
-      );
+    const payloadBody: unknown = await response.json().catch(() => undefined);
+    const errorBody = errorBodySchema.safeParse(payloadBody);
+    if (errorBody.success) {
+      const { error, message, ...details } = errorBody.data;
+      throw new ApiError(response.status, error, message, details);
     }
-    const parsed = schema.safeParse(payload);
-    if (!parsed.success) {
-      throw new ApiError(response.status, 'unexpected_response', 'Réponse du serveur inattendue.');
-    }
-    return parsed.data;
+    throw new ApiError(
+      response.status,
+      'unexpected_response',
+      `Réponse HTTP ${String(response.status)} inattendue.`,
+    );
+  }
+
+  /** Sends a request and checks its JSON answer against schema. */
+  async function call<Schema extends z.ZodType>(
+    method: string,
+    path: string,
+    schema: Schema,
+    body?: unknown,
+  ): Promise<z.infer<Schema>> {
+    const response = await send(method, path, body === undefined ? undefined : { json: body });
+    return parseAnswer(response, schema);
   }
 
   function keyFilters(key: RowKey): URLSearchParams {
@@ -125,6 +170,8 @@ export function createApiClient(
   }
 
   const tablePath = (table: string) => `/rest/v1/${encodeURIComponent(table)}`;
+  const objectPath = (bucket: string, name: string) =>
+    `/storage/v1/object/${encodeURIComponent(bucket)}/${encodeObjectName(name)}`;
 
   return {
     async listTables(schema) {
@@ -158,7 +205,77 @@ export function createApiClient(
     deleteRow(table, key) {
       return call('DELETE', `${tablePath(table)}?${keyFilters(key).toString()}`, rowsSchema);
     },
+    listUsers(search) {
+      const parameters = new URLSearchParams({
+        page: String(search.page),
+        per_page: String(search.perPage),
+      });
+      if (search.email !== '') {
+        parameters.set('email', search.email);
+      }
+      return call('GET', `/auth/v1/admin/users?${parameters.toString()}`, usersResponseSchema);
+    },
+    createUser(email, password) {
+      return call('POST', '/auth/v1/admin/users', userSchema, { email, password });
+    },
+    async deleteUser(id) {
+      await send('DELETE', `/auth/v1/admin/users/${encodeURIComponent(id)}`);
+    },
+    listBuckets() {
+      return call('GET', '/storage/v1/bucket', z.array(bucketSchema));
+    },
+    createBucket(id, isPublic) {
+      return call('POST', '/storage/v1/bucket', bucketSchema, { id, public: isPublic });
+    },
+    async deleteBucket(id) {
+      await send('DELETE', `/storage/v1/bucket/${encodeURIComponent(id)}`);
+    },
+    listObjects(bucket, search) {
+      const parameters = new URLSearchParams({
+        limit: String(search.limit),
+        offset: String(search.offset),
+      });
+      if (search.prefix !== '') {
+        parameters.set('prefix', search.prefix);
+      }
+      return call(
+        'GET',
+        `/storage/v1/list/${encodeURIComponent(bucket)}?${parameters.toString()}`,
+        z.array(storedObjectSchema),
+      );
+    },
+    async uploadObject(bucket, name, file) {
+      return parseAnswer(
+        await send('POST', objectPath(bucket, name), { file }),
+        storedObjectSchema,
+      );
+    },
+    async downloadObject(bucket, name) {
+      const response = await send('GET', objectPath(bucket, name));
+      return response.blob();
+    },
+    async deleteObject(bucket, name) {
+      await send('DELETE', objectPath(bucket, name));
+    },
   };
+}
+
+/** Checks the JSON body of a successful response against schema. */
+async function parseAnswer<Schema extends z.ZodType>(
+  response: Response,
+  schema: Schema,
+): Promise<z.infer<Schema>> {
+  const payload: unknown = await response.json().catch(() => undefined);
+  const parsed = schema.safeParse(payload);
+  if (!parsed.success) {
+    throw new ApiError(response.status, 'unexpected_response', 'Réponse du serveur inattendue.');
+  }
+  return parsed.data;
+}
+
+/** Escapes each part of a file name but keeps its slashes, which the storage path expects. */
+function encodeObjectName(name: string): string {
+  return name.split('/').map(encodeURIComponent).join('/');
 }
 
 function formatKeyValue(value: unknown): string {

@@ -51,6 +51,33 @@ export const errorBodySchema = z.object({
 /** Rows sent back by the rest service: JSON objects keyed by column name. */
 export const rowsSchema = z.array(z.record(z.string(), z.unknown()));
 
+/** A user account, as the auth service's admin API describes it. */
+export const userSchema = z.object({
+  id: z.string(),
+  email: z.string(),
+  created_at: z.string(),
+});
+
+/** Body of GET /auth/v1/admin/users. */
+export const usersResponseSchema = z.object({ users: z.array(userSchema), total: z.number() });
+
+/** A storage bucket. */
+export const bucketSchema = z.object({
+  id: z.string(),
+  public: z.boolean(),
+  created_at: z.string(),
+});
+
+/** A stored file, without its contents. */
+export const storedObjectSchema = z.object({
+  bucket: z.string(),
+  name: z.string(),
+  size: z.number(),
+  content_type: z.string(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
 /** A column of a table or view. */
 export type Column = z.infer<typeof columnSchema>;
 /** A table or view of a schema. */
@@ -59,3 +86,11 @@ export type Table = z.infer<typeof tableSchema>;
 export type QueryResult = z.infer<typeof queryResultSchema>;
 /** A row read through the rest service. */
 export type Row = Record<string, unknown>;
+/** A user account. */
+export type User = z.infer<typeof userSchema>;
+/** One page of users with the number of users matched in all. */
+export type UsersPage = z.infer<typeof usersResponseSchema>;
+/** A storage bucket. */
+export type Bucket = z.infer<typeof bucketSchema>;
+/** A stored file, without its contents. */
+export type StoredObject = z.infer<typeof storedObjectSchema>;

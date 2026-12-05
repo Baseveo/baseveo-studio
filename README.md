@@ -1,6 +1,6 @@
 # baseveo-studio
 
-Dashboard web de Baseveo. Aujourd'hui : éditeur de tables (lister, ajouter, modifier, supprimer des lignes) et éditeur SQL. À venir : utilisateurs, fichiers, politiques d'accès, logs.
+Dashboard web de Baseveo. Aujourd'hui : éditeur de tables (lister, ajouter, modifier, supprimer des lignes), éditeur SQL, utilisateurs (rechercher, créer, supprimer) et fichiers (buckets, envoi, téléchargement, suppression). À venir : politiques d'accès, logs.
 
 ## Lancer
 
@@ -17,6 +17,8 @@ Le gateway doit autoriser l'origine de Studio (`CORS_ALLOWED_ORIGINS`) ; la pile
 - Les lignes passent par `/rest/v1` avec la clé `service_role` : la RLS ne filtre rien. Seules les tables avec une clé primaire se modifient ; les vues et les tables sans clé sont en lecture seule.
 - Les champs sont envoyés en texte et convertis par Postgres dans le type de la colonne ; un champ vide à l'ajout laisse la valeur par défaut, la case NULL envoie `null`, et les colonnes `json` et `jsonb` attendent du JSON.
 - L'éditeur SQL passe par `/meta/v1/query` : le script s'exécute avec le propriétaire de la base, sans RLS, dans une transaction (décision 0010). `Ctrl+Entrée` ou `Cmd+Entrée` l'exécute.
+- Les utilisateurs passent par `/auth/v1/admin/users` (décision 0011). Un utilisateur créé ici se connecte avec le mot de passe saisi ; il ne reçoit aucun email. En supprimer un ferme ses sessions, mais ses access tokens restent valides jusqu'à leur expiration.
+- Les fichiers passent par `/storage/v1` avec la clé `service_role`, donc sans les politiques de `storage.objects`. Un envoi ne remplace jamais un fichier du même nom ; un bucket ne se supprime qu'une fois vide.
 
 ## Vérifier
 
