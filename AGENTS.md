@@ -1,12 +1,26 @@
 # baseveo-studio
 
-Dashboard React (Vite) de Baseveo. Il passe par le SDK `@baseveo/baseveo-js` et le gateway, jamais directement par les services.
+Dashboard React (Vite) de Baseveo : éditeur de tables et éditeur SQL. Il passe par le gateway, jamais directement par les services : `/meta/v1` pour le catalogue et le SQL, `/rest/v1` pour les lignes, toujours avec la clé `service_role`.
 
 ## Commandes
 
 - `pnpm dev` : serveur de développement
 - `pnpm check` : format, lint, type-check, tests et build, à lancer avant de rendre une modification
 - CI (`.github/workflows/check.yml`, à chaque push sur `main` et pull request) : `pnpm check`
+
+## Structure
+
+- `src/api` : client HTTP du gateway (`client.ts`) et schémas zod des réponses (`schemas.ts`). Studio n'utilise pas encore le SDK `@baseveo/baseveo-js` : il n'est pas publié sur npm, et la CI n'a que ce repo.
+- `src/connection` : formulaire de connexion, connexion gardée en `sessionStorage`
+- `src/tables` : liste des tables, grille paginée, formulaire de ligne, conversions des valeurs (`rowValues.ts`)
+- `src/sql` : éditeur SQL et affichage des résultats
+- `src/test-support` : faux `fetch` et tables de test
+
+## Règles à ne pas casser
+
+- La clé `service_role` reste en `sessionStorage`, jamais en `localStorage` ni dans l'URL.
+- Une ligne se modifie ou se supprime par sa clé primaire uniquement ; sans clé primaire, la table est en lecture seule.
+- Une suppression demande une confirmation.
 
 ## Conventions
 
