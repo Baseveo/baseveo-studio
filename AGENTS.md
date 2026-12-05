@@ -6,6 +6,7 @@ Dashboard React (Vite) de Baseveo. Il passe par le SDK `@baseveo/baseveo-js` et 
 
 - `pnpm dev` : serveur de développement
 - `pnpm check` : format, lint, type-check, tests et build, à lancer avant de rendre une modification
+- CI (`.github/workflows/check.yml`, à chaque push sur `main` et pull request) : `pnpm check`
 
 ## Conventions
 
