@@ -36,14 +36,14 @@ export function RowForm({ columns, row, onSave, onCancel }: RowFormProps) {
   return (
     <form
       className="row-form"
-      aria-label={editing ? 'Modifier la ligne' : 'Nouvelle ligne'}
+      aria-label={editing ? 'Edit row' : 'New row'}
       onSubmit={(event) => void submit(event)}
     >
       {columns.map((column) => {
         const field = fields[column.name] ?? { text: '', isNull: false };
         // Keys identify the row being edited; identity values come from a sequence.
         const locked = editing && column.identity;
-        const hint = column.identity ? 'automatique' : (column.default ?? undefined);
+        const hint = column.identity ? 'automatic' : (column.default ?? undefined);
         return (
           <div className="field" key={column.name}>
             <label>
@@ -75,10 +75,10 @@ export function RowForm({ columns, row, onSave, onCancel }: RowFormProps) {
       {error !== null && <p role="alert">{error}</p>}
       <div className="actions">
         <button type="submit" disabled={saving}>
-          {editing ? 'Enregistrer' : 'Ajouter'}
+          {editing ? 'Save' : 'Add'}
         </button>
         <button type="button" onClick={onCancel}>
-          Annuler
+          Cancel
         </button>
       </div>
     </form>

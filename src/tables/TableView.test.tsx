@@ -32,13 +32,13 @@ describe('TableView', () => {
 
     fireEvent.click(
       within(screen.getAllByRole('row')[1] as HTMLElement).getByRole('button', {
-        name: 'Modifier',
+        name: 'Edit',
       }),
     );
     fireEvent.change(screen.getByLabelText(/^title/), { target: { value: 'oat milk' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
-    await screen.findByRole('button', { name: 'Ajouter une ligne' });
+    await screen.findByRole('button', { name: 'Add row' });
     const patch = fake.calls.find((call) => call.method === 'PATCH');
     expect(patch?.url.searchParams.get('id')).toBe('eq.1');
     expect(patch?.body).toEqual({ title: 'oat milk' });
@@ -48,11 +48,11 @@ describe('TableView', () => {
     const fake = await showTodos({ 'DELETE /rest/v1/todos': { body: [] } });
     const firstRow = within(screen.getAllByRole('row')[1] as HTMLElement);
 
-    fireEvent.click(firstRow.getByRole('button', { name: 'Supprimer' }));
+    fireEvent.click(firstRow.getByRole('button', { name: 'Delete' }));
     expect(fake.calls.some((call) => call.method === 'DELETE')).toBe(false);
-    fireEvent.click(firstRow.getByRole('button', { name: 'Confirmer la suppression' }));
+    fireEvent.click(firstRow.getByRole('button', { name: 'Confirm deletion' }));
 
-    await screen.findAllByRole('button', { name: 'Supprimer' });
+    await screen.findAllByRole('button', { name: 'Delete' });
     expect(fake.calls.find((call) => call.method === 'DELETE')?.url.searchParams.get('id')).toBe(
       'eq.1',
     );
@@ -66,8 +66,8 @@ describe('TableView', () => {
       },
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Ajouter une ligne' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Ajouter' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add row' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
 
     expect((await screen.findByRole('alert')).textContent).toBe('null value in column "title"');
   });
@@ -75,7 +75,7 @@ describe('TableView', () => {
   it('keeps views read-only', async () => {
     await showTodos({}, { ...todosTable, kind: 'view', primary_key: [] });
 
-    expect(screen.queryByRole('button', { name: 'Ajouter une ligne' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Modifier' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add row' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
   });
 });

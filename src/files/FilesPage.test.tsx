@@ -37,7 +37,7 @@ describe('FilesPage', () => {
     const cells = within(screen.getAllByRole('row')[1] as HTMLElement).getAllByRole('cell');
     expect(cells.slice(0, 3).map((cell) => cell.textContent)).toEqual([
       'team/note.txt',
-      '5 octets',
+      '5 bytes',
       'text/plain',
     ]);
   });
@@ -48,8 +48,8 @@ describe('FilesPage', () => {
     });
     const file = new File(['png'], 'me.png', { type: 'image/png' });
 
-    fireEvent.change(screen.getByLabelText(/Dossier d'envoi/), { target: { value: '/photos/' } });
-    fireEvent.change(screen.getByLabelText(/Envoyer un fichier/), { target: { files: [file] } });
+    fireEvent.change(screen.getByLabelText(/Upload folder/), { target: { value: '/photos/' } });
+    fireEvent.change(screen.getByLabelText(/Upload a file/), { target: { files: [file] } });
 
     await screen.findByText('team/note.txt');
     await vi.waitFor(() => {
@@ -67,7 +67,7 @@ describe('FilesPage', () => {
       saveFile,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Télécharger' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Download' }));
 
     await vi.waitFor(() => {
       expect(saveFile).toHaveBeenCalled();
@@ -82,11 +82,11 @@ describe('FilesPage', () => {
       'POST /storage/v1/bucket': { status: 201, body: { ...avatars, id: 'logos', public: true } },
     });
 
-    fireEvent.change(screen.getByLabelText('Nom du nouveau bucket'), {
+    fireEvent.change(screen.getByLabelText('New bucket name'), {
       target: { value: 'logos' },
     });
     fireEvent.click(screen.getByLabelText('Public'));
-    fireEvent.click(screen.getByRole('button', { name: 'Créer le bucket' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create bucket' }));
 
     await vi.waitFor(() => {
       expect(fake.calls.find((call) => call.method === 'POST')?.body).toEqual({
@@ -104,8 +104,8 @@ describe('FilesPage', () => {
       },
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Supprimer le bucket' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Confirmer la suppression du bucket' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete bucket' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm bucket deletion' }));
 
     expect((await screen.findByRole('alert')).textContent).toBe(
       "delete the bucket's objects first",
@@ -115,9 +115,9 @@ describe('FilesPage', () => {
 
 describe('formatSize', () => {
   it.each([
-    [5, '5 octets'],
-    [1536, '1,5 Ko'],
-    [5 * 1024 * 1024, '5 Mo'],
+    [5, '5 bytes'],
+    [1536, '1.5 KB'],
+    [5 * 1024 * 1024, '5 MB'],
   ])('writes %i bytes as %s', (bytes, expected) => {
     expect(formatSize(bytes).replace(/\s/g, ' ')).toBe(expected);
   });

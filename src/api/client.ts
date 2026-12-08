@@ -131,7 +131,7 @@ export function createApiClient(
     try {
       response = await fetchFunction(`${baseURL}${path}`, { method, headers, body });
     } catch {
-      throw new ApiError(0, 'network_error', `Impossible de joindre ${baseURL}.`);
+      throw new ApiError(0, 'network_error', `Cannot reach ${baseURL}.`);
     }
     if (response.ok) {
       return response;
@@ -146,7 +146,7 @@ export function createApiClient(
     throw new ApiError(
       response.status,
       'unexpected_response',
-      `Réponse HTTP ${String(response.status)} inattendue.`,
+      `Unexpected HTTP ${String(response.status)} response.`,
     );
   }
 
@@ -268,7 +268,7 @@ async function parseAnswer<Schema extends z.ZodType>(
   const payload: unknown = await response.json().catch(() => undefined);
   const parsed = schema.safeParse(payload);
   if (!parsed.success) {
-    throw new ApiError(response.status, 'unexpected_response', 'Réponse du serveur inattendue.');
+    throw new ApiError(response.status, 'unexpected_response', 'Unexpected server response.');
   }
   return parsed.data;
 }
@@ -293,5 +293,5 @@ export function errorMessage(error: unknown): string {
   if (error instanceof ApiError) {
     return [error.message, error.detail, error.hint].filter(Boolean).join(' ');
   }
-  return 'Erreur inattendue.';
+  return 'Unexpected error.';
 }

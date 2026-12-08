@@ -59,7 +59,7 @@ export function FilesPage({ client, saveFile = saveWithLink }: FilesPageProps) {
   }
 
   if (buckets === null) {
-    return error === null ? <p>Chargement des buckets…</p> : <p role="alert">{error}</p>;
+    return error === null ? <p>Loading buckets…</p> : <p role="alert">{error}</p>;
   }
   const selected = buckets.find((bucket) => bucket.id === selectedId);
   return (
@@ -97,7 +97,7 @@ export function FilesPage({ client, saveFile = saveWithLink }: FilesPageProps) {
                     className="danger"
                     onClick={() => void deleteBucket(selected.id)}
                   >
-                    Confirmer la suppression du bucket
+                    Confirm bucket deletion
                   </button>
                   <button
                     type="button"
@@ -105,7 +105,7 @@ export function FilesPage({ client, saveFile = saveWithLink }: FilesPageProps) {
                       setPendingDelete(false);
                     }}
                   >
-                    Garder
+                    Keep
                   </button>
                 </>
               ) : (
@@ -116,7 +116,7 @@ export function FilesPage({ client, saveFile = saveWithLink }: FilesPageProps) {
                     setError(null);
                   }}
                 >
-                  Supprimer le bucket
+                  Delete bucket
                 </button>
               )}
             </div>
@@ -200,10 +200,10 @@ function BucketFiles({ client, bucket, saveFile }: BucketFilesProps) {
       <header className="table-header">
         <h2>{bucket.id}</h2>
         {bucket.public && (
-          <p className="warning">Bucket public : tout le monde peut lire ses fichiers sans clé.</p>
+          <p className="warning">Public bucket: anyone can read its files without a key.</p>
         )}
         <label>
-          Filtrer par début de nom{' '}
+          Filter by name prefix{' '}
           <input
             type="search"
             value={prefix}
@@ -214,7 +214,7 @@ function BucketFiles({ client, bucket, saveFile }: BucketFilesProps) {
           />
         </label>
         <label>
-          Dossier d&apos;envoi{' '}
+          Upload folder{' '}
           <input
             value={folder}
             placeholder="photos/2026"
@@ -224,7 +224,7 @@ function BucketFiles({ client, bucket, saveFile }: BucketFilesProps) {
           />
         </label>
         <label>
-          Envoyer un fichier{' '}
+          Upload a file{' '}
           <input
             type="file"
             onChange={(event) => {
@@ -238,17 +238,17 @@ function BucketFiles({ client, bucket, saveFile }: BucketFilesProps) {
       {error !== null && <p role="alert">{error}</p>}
 
       {files === null ? (
-        <p>Chargement des fichiers…</p>
+        <p>Loading files…</p>
       ) : (
         <>
           <div className="grid">
             <table>
               <thead>
                 <tr>
-                  <th scope="col">Nom</th>
-                  <th scope="col">Taille</th>
+                  <th scope="col">Name</th>
+                  <th scope="col">Size</th>
                   <th scope="col">Type</th>
-                  <th scope="col">Modifié le</th>
+                  <th scope="col">Modified</th>
                   <th scope="col">Actions</th>
                 </tr>
               </thead>
@@ -258,10 +258,10 @@ function BucketFiles({ client, bucket, saveFile }: BucketFilesProps) {
                     <td>{file.name}</td>
                     <td>{formatSize(file.size)}</td>
                     <td>{file.content_type}</td>
-                    <td>{new Date(file.updated_at).toLocaleString('fr-FR')}</td>
+                    <td>{new Date(file.updated_at).toLocaleString('en-US')}</td>
                     <td className="actions">
                       <button type="button" onClick={() => void download(file)}>
-                        Télécharger
+                        Download
                       </button>
                       {pendingDelete === file.name ? (
                         <>
@@ -270,7 +270,7 @@ function BucketFiles({ client, bucket, saveFile }: BucketFilesProps) {
                             className="danger"
                             onClick={() => void confirmDelete(file)}
                           >
-                            Confirmer la suppression
+                            Confirm deletion
                           </button>
                           <button
                             type="button"
@@ -278,7 +278,7 @@ function BucketFiles({ client, bucket, saveFile }: BucketFilesProps) {
                               setPendingDelete(null);
                             }}
                           >
-                            Garder
+                            Keep
                           </button>
                         </>
                       ) : (
@@ -288,7 +288,7 @@ function BucketFiles({ client, bucket, saveFile }: BucketFilesProps) {
                             setPendingDelete(file.name);
                           }}
                         >
-                          Supprimer
+                          Delete
                         </button>
                       )}
                     </td>
@@ -297,8 +297,8 @@ function BucketFiles({ client, bucket, saveFile }: BucketFilesProps) {
               </tbody>
             </table>
           </div>
-          {files.length === 0 && <p>Aucun fichier.</p>}
-          <nav className="pages" aria-label="Pages de fichiers">
+          {files.length === 0 && <p>No files.</p>}
+          <nav className="pages" aria-label="File pages">
             <button
               type="button"
               disabled={offset === 0}
@@ -306,7 +306,7 @@ function BucketFiles({ client, bucket, saveFile }: BucketFilesProps) {
                 setOffset(Math.max(0, offset - filesPerPage));
               }}
             >
-              Précédente
+              Previous
             </button>
             <button
               type="button"
@@ -316,7 +316,7 @@ function BucketFiles({ client, bucket, saveFile }: BucketFilesProps) {
                 setOffset(offset + filesPerPage);
               }}
             >
-              Suivante
+              Next
             </button>
           </nav>
         </>
@@ -346,13 +346,9 @@ function NewBucketForm({ onCreate }: NewBucketFormProps) {
   }
 
   return (
-    <form
-      className="bucket-form"
-      aria-label="Nouveau bucket"
-      onSubmit={(event) => void submit(event)}
-    >
+    <form className="bucket-form" aria-label="New bucket" onSubmit={(event) => void submit(event)}>
       <label>
-        Nom du nouveau bucket
+        New bucket name
         <input
           required
           value={id}
@@ -372,14 +368,14 @@ function NewBucketForm({ onCreate }: NewBucketFormProps) {
         Public
       </label>
       {error !== null && <p role="alert">{error}</p>}
-      <button type="submit">Créer le bucket</button>
+      <button type="submit">Create bucket</button>
     </form>
   );
 }
 
-/** Size in bytes written for people: 1 234 octets, 12,3 Ko, 4,5 Mo. */
+/** Size in bytes written for people: 1,234 bytes, 12.3 KB, 4.5 MB. */
 export function formatSize(bytes: number): string {
-  const units = ['octets', 'Ko', 'Mo', 'Go'] as const;
+  const units = ['bytes', 'KB', 'MB', 'GB'] as const;
   let value = bytes;
   let unit = 0;
   while (value >= 1024 && unit < units.length - 1) {
@@ -387,7 +383,7 @@ export function formatSize(bytes: number): string {
     unit++;
   }
   const digits = unit === 0 ? 0 : 1;
-  return `${value.toLocaleString('fr-FR', { maximumFractionDigits: digits })} ${units[unit] ?? ''}`;
+  return `${value.toLocaleString('en-US', { maximumFractionDigits: digits })} ${units[unit] ?? ''}`;
 }
 
 /** Saves contents through a temporary link, the way browsers download a generated file. */

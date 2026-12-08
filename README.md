@@ -1,33 +1,33 @@
 # baseveo-studio
 
-Dashboard web de Baseveo. Aujourd'hui : éditeur de tables (lister, ajouter, modifier, supprimer des lignes), éditeur SQL, utilisateurs (rechercher, créer, supprimer) et fichiers (buckets, envoi, téléchargement, suppression). À venir : politiques d'accès, logs.
+Baseveo's web dashboard. Today: table editor (list, add, edit, delete rows), SQL editor, users (search, create, delete) and files (buckets, upload, download, delete). Coming: access policies, logs.
 
-## Lancer
+## Running
 
 ```bash
 pnpm install && pnpm dev
 ```
 
-Studio s'ouvre sur un formulaire de connexion : URL de l'API du projet (`http://127.0.0.1:54400` pour une pile lancée par `baseveo start`), sa clé `service_role` (dans `baseveo/.env`) et le schéma exposé. La clé reste en `sessionStorage` : elle disparaît à la fermeture de l'onglet.
+Studio opens on a connection form: the project's API URL (`http://127.0.0.1:54400` for a stack started by `baseveo start`), its `service_role` key (in `baseveo/.env`) and the exposed schema. The key stays in `sessionStorage`: it is gone when the tab closes.
 
-Le gateway doit autoriser l'origine de Studio (`CORS_ALLOWED_ORIGINS`) ; la pile locale du CLI les autorise toutes.
+The gateway must allow Studio's origin (`CORS_ALLOWED_ORIGINS`); the CLI's local stack allows them all.
 
-## Ce qu'il faut savoir
+## Things to know
 
-- Les lignes passent par `/rest/v1` avec la clé `service_role` : la RLS ne filtre rien. Seules les tables avec une clé primaire se modifient ; les vues et les tables sans clé sont en lecture seule.
-- Les champs sont envoyés en texte et convertis par Postgres dans le type de la colonne ; un champ vide à l'ajout laisse la valeur par défaut, la case NULL envoie `null`, et les colonnes `json` et `jsonb` attendent du JSON.
-- L'éditeur SQL passe par `/meta/v1/query` : le script s'exécute avec le propriétaire de la base, sans RLS, dans une transaction (décision 0010). `Ctrl+Entrée` ou `Cmd+Entrée` l'exécute.
-- Les utilisateurs passent par `/auth/v1/admin/users` (décision 0011). Un utilisateur créé ici se connecte avec le mot de passe saisi ; il ne reçoit aucun email. En supprimer un ferme ses sessions, mais ses access tokens restent valides jusqu'à leur expiration.
-- Les fichiers passent par `/storage/v1` avec la clé `service_role`, donc sans les politiques de `storage.objects`. Un envoi ne remplace jamais un fichier du même nom ; un bucket ne se supprime qu'une fois vide.
+- Rows go through `/rest/v1` with the `service_role` key: RLS filters nothing. Only tables with a primary key can be edited; views and tables without a key are read-only.
+- Fields are sent as text and converted by Postgres to the column's type; an empty field when adding keeps the default value, the NULL checkbox sends `null`, and `json` and `jsonb` columns expect JSON.
+- The SQL editor goes through `/meta/v1/query`: the script runs as the database owner, without RLS, in a transaction (decision 0010). `Ctrl+Enter` or `Cmd+Enter` runs it.
+- Users go through `/auth/v1/admin/users` (decision 0011). A user created here signs in with the password entered; they receive no email. Deleting one closes their sessions, but their access tokens stay valid until they expire.
+- Files go through `/storage/v1` with the `service_role` key, and therefore without the policies of `storage.objects`. An upload never replaces a file with the same name; a bucket can only be deleted once empty.
 
-## Vérifier
+## Checking
 
 ```bash
 pnpm check
 ```
 
-Lance Prettier, ESLint, le type-check, Vitest puis le build Vite.
+Runs Prettier, ESLint, the type check, Vitest then the Vite build.
 
-## Licence
+## License
 
-Apache-2.0, voir `LICENSE`. Contributions signées avec `git commit -s` (DCO), voir `baseveo-docs/CONTRIBUTING.md`.
+Apache-2.0, see `LICENSE`. Contributions are signed off with `git commit -s` (DCO), see `baseveo-docs/CONTRIBUTING.md`.

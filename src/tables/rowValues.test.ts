@@ -70,7 +70,7 @@ describe('buildInsert', () => {
       tags: { text: '[a', isNull: false },
     });
 
-    expect(conversion).toEqual({ ok: false, error: 'JSON invalide dans la colonne tags.' });
+    expect(conversion).toEqual({ ok: false, error: 'Invalid JSON in column tags.' });
   });
 });
 

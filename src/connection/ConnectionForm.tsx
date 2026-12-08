@@ -23,7 +23,7 @@ export function ConnectionForm({ onConnect }: ConnectionFormProps) {
       schema: schema.trim(),
     });
     if (!parsed.success) {
-      setError('Renseignez une URL http(s), la clé service_role et le schéma.');
+      setError('Enter an http(s) URL, the service_role key and the schema.');
       return;
     }
     setConnecting(true);
@@ -35,11 +35,11 @@ export function ConnectionForm({ onConnect }: ConnectionFormProps) {
     <form className="connection" onSubmit={(event) => void submit(event)}>
       <h1>Baseveo Studio</h1>
       <p>
-        Connectez-vous à un projet avec sa clé <code>service_role</code>. Elle reste dans cet onglet
-        et disparaît à sa fermeture.
+        Connect to a project with its <code>service_role</code> key. It stays in this tab and is
+        gone once the tab closes.
       </p>
       <label>
-        URL de l&apos;API
+        API URL
         <input
           value={url}
           onChange={(event) => {
@@ -49,7 +49,7 @@ export function ConnectionForm({ onConnect }: ConnectionFormProps) {
         />
       </label>
       <label>
-        Clé service_role
+        service_role key
         <input
           type="password"
           autoComplete="off"
@@ -61,7 +61,7 @@ export function ConnectionForm({ onConnect }: ConnectionFormProps) {
         />
       </label>
       <label>
-        Schéma exposé
+        Exposed schema
         <input
           value={schema}
           onChange={(event) => {
@@ -72,7 +72,7 @@ export function ConnectionForm({ onConnect }: ConnectionFormProps) {
       </label>
       {error !== null && <p role="alert">{error}</p>}
       <button type="submit" disabled={connecting}>
-        {connecting ? 'Connexion…' : 'Se connecter'}
+        {connecting ? 'Connecting…' : 'Sign in'}
       </button>
     </form>
   );

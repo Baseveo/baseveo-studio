@@ -56,11 +56,11 @@ export function UsersPage({ client }: UsersPageProps) {
   const pageCount = found === null ? 1 : Math.max(1, Math.ceil(found.total / usersPerPage));
 
   return (
-    <section aria-label="Utilisateurs">
+    <section aria-label="Users">
       <header className="table-header">
-        <h2>Utilisateurs</h2>
+        <h2>Users</h2>
         <label>
-          Rechercher par email{' '}
+          Search by email{' '}
           <input
             type="search"
             value={search}
@@ -76,7 +76,7 @@ export function UsersPage({ client }: UsersPageProps) {
             setCreating(true);
           }}
         >
-          Nouvel utilisateur
+          New user
         </button>
       </header>
 
@@ -92,19 +92,19 @@ export function UsersPage({ client }: UsersPageProps) {
       {error !== null && <p role="alert">{error}</p>}
 
       {found === null ? (
-        <p>Chargement des utilisateurs…</p>
+        <p>Loading users…</p>
       ) : (
         <>
           <p>
-            {found.total} utilisateur{found.total > 1 ? 's' : ''}
+            {found.total} user{found.total === 1 ? '' : 's'}
           </p>
           <div className="grid">
             <table>
               <thead>
                 <tr>
                   <th scope="col">Email</th>
-                  <th scope="col">Identifiant</th>
-                  <th scope="col">Créé le</th>
+                  <th scope="col">ID</th>
+                  <th scope="col">Created</th>
                   <th scope="col">Actions</th>
                 </tr>
               </thead>
@@ -115,7 +115,7 @@ export function UsersPage({ client }: UsersPageProps) {
                     <td>
                       <code>{user.id}</code>
                     </td>
-                    <td>{new Date(user.created_at).toLocaleString('fr-FR')}</td>
+                    <td>{new Date(user.created_at).toLocaleString('en-US')}</td>
                     <td className="actions">
                       {pendingDelete === user.id ? (
                         <>
@@ -124,7 +124,7 @@ export function UsersPage({ client }: UsersPageProps) {
                             className="danger"
                             onClick={() => void confirmDelete(user)}
                           >
-                            Confirmer la suppression
+                            Confirm deletion
                           </button>
                           <button
                             type="button"
@@ -132,7 +132,7 @@ export function UsersPage({ client }: UsersPageProps) {
                               setPendingDelete(null);
                             }}
                           >
-                            Garder
+                            Keep
                           </button>
                         </>
                       ) : (
@@ -142,7 +142,7 @@ export function UsersPage({ client }: UsersPageProps) {
                             setPendingDelete(user.id);
                           }}
                         >
-                          Supprimer
+                          Delete
                         </button>
                       )}
                     </td>
@@ -151,7 +151,7 @@ export function UsersPage({ client }: UsersPageProps) {
               </tbody>
             </table>
           </div>
-          <nav className="pages" aria-label="Pages d'utilisateurs">
+          <nav className="pages" aria-label="User pages">
             <button
               type="button"
               disabled={page <= 1}
@@ -159,10 +159,10 @@ export function UsersPage({ client }: UsersPageProps) {
                 setPage(page - 1);
               }}
             >
-              Précédente
+              Previous
             </button>
             <span>
-              Page {page} sur {pageCount}
+              Page {page} of {pageCount}
             </span>
             <button
               type="button"
@@ -171,7 +171,7 @@ export function UsersPage({ client }: UsersPageProps) {
                 setPage(page + 1);
               }}
             >
-              Suivante
+              Next
             </button>
           </nav>
         </>
@@ -201,11 +201,7 @@ function NewUserForm({ onCreate, onCancel }: NewUserFormProps) {
   }
 
   return (
-    <form
-      className="row-form"
-      aria-label="Nouvel utilisateur"
-      onSubmit={(event) => void submit(event)}
-    >
+    <form className="row-form" aria-label="New user" onSubmit={(event) => void submit(event)}>
       <label>
         Email
         <input
@@ -219,7 +215,7 @@ function NewUserForm({ onCreate, onCancel }: NewUserFormProps) {
         />
       </label>
       <label>
-        Mot de passe
+        Password
         <input
           type="password"
           required
@@ -230,14 +226,14 @@ function NewUserForm({ onCreate, onCancel }: NewUserFormProps) {
           }}
         />
       </label>
-      <p>L&apos;utilisateur se connecte ensuite avec ce mot de passe ; il ne reçoit aucun email.</p>
+      <p>The user then signs in with this password; they receive no email.</p>
       {error !== null && <p role="alert">{error}</p>}
       <div className="actions">
         <button type="submit" disabled={saving}>
-          Créer
+          Create
         </button>
         <button type="button" onClick={onCancel}>
-          Annuler
+          Cancel
         </button>
       </div>
     </form>

@@ -5,8 +5,8 @@ import { fakeFetch } from './test-support/fakeFetch';
 import { todosTable } from './test-support/tables';
 
 function fillConnectionForm(key: string) {
-  fireEvent.change(screen.getByLabelText('Clé service_role'), { target: { value: key } });
-  fireEvent.click(screen.getByRole('button', { name: 'Se connecter' }));
+  fireEvent.change(screen.getByLabelText('service_role key'), { target: { value: key } });
+  fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 }
 
 describe('App', () => {
@@ -51,9 +51,9 @@ describe('App', () => {
     render(<App storage={sessionStorage} fetchFunction={fake.fetch} />);
     fillConnectionForm('service-key');
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Se déconnecter' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
 
-    expect(screen.getByRole('button', { name: 'Se connecter' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy();
     expect(sessionStorage.getItem('baseveo-studio.connection')).toBeNull();
   });
 });
