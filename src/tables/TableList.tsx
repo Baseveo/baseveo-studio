@@ -8,15 +8,15 @@ interface TableListProps {
 
 const kindLabels = {
   table: null,
-  view: 'vue',
-  materialized_view: 'vue matérialisée',
-  foreign_table: 'table externe',
+  view: 'view',
+  materialized_view: 'materialized view',
+  foreign_table: 'foreign table',
 } as const satisfies Record<Table['kind'], string | null>;
 
 /** Tables and views of the schema, to pick the one to open. */
 export function TableList({ tables, selectedName, onSelect }: TableListProps) {
   if (tables.length === 0) {
-    return <p>Aucune table. Créez-en une depuis l&apos;éditeur SQL ou une migration.</p>;
+    return <p>No tables. Create one from the SQL editor or a migration.</p>;
   }
   return (
     <nav aria-label="Tables">

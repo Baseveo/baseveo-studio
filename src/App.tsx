@@ -22,9 +22,9 @@ interface AppProps {
 
 const pages = [
   { name: 'tables', label: 'Tables' },
-  { name: 'sql', label: 'Éditeur SQL' },
-  { name: 'users', label: 'Utilisateurs' },
-  { name: 'files', label: 'Fichiers' },
+  { name: 'sql', label: 'SQL editor' },
+  { name: 'users', label: 'Users' },
+  { name: 'files', label: 'Files' },
 ] as const;
 
 type PageName = (typeof pages)[number]['name'];
@@ -85,7 +85,7 @@ export function App({ storage = sessionStorage, fetchFunction = fetch }: AppProp
           {connection.url} · {connection.schema}
         </span>
         <button type="button" onClick={disconnect}>
-          Se déconnecter
+          Sign out
         </button>
       </header>
       <main>

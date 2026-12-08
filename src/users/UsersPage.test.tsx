@@ -24,13 +24,13 @@ describe('UsersPage', () => {
     await showUsers({});
 
     expect(screen.getByText('bob@example.com')).toBeDefined();
-    expect(screen.getByText('2 utilisateurs')).toBeDefined();
+    expect(screen.getByText('2 users')).toBeDefined();
   });
 
   it('searches by email from the first page', async () => {
     const fake = await showUsers({});
 
-    fireEvent.change(screen.getByLabelText(/Rechercher par email/), {
+    fireEvent.change(screen.getByLabelText(/Search by email/), {
       target: { value: 'ali' },
     });
 
@@ -43,14 +43,14 @@ describe('UsersPage', () => {
   it('creates a user with the typed email and password', async () => {
     const fake = await showUsers({ 'POST /auth/v1/admin/users': { status: 201, body: alice } });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Nouvel utilisateur' }));
+    fireEvent.click(screen.getByRole('button', { name: 'New user' }));
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'carol@example.com' } });
-    fireEvent.change(screen.getByLabelText('Mot de passe'), {
+    fireEvent.change(screen.getByLabelText('Password'), {
       target: { value: 'correct horse battery staple' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Créer' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
 
-    await screen.findByRole('button', { name: 'Nouvel utilisateur' });
+    await screen.findByRole('button', { name: 'New user' });
     expect(fake.calls.find((call) => call.method === 'POST')?.body).toEqual({
       email: 'carol@example.com',
       password: 'correct horse battery staple',
@@ -65,12 +65,12 @@ describe('UsersPage', () => {
       },
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Nouvel utilisateur' }));
+    fireEvent.click(screen.getByRole('button', { name: 'New user' }));
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'alice@example.com' } });
-    fireEvent.change(screen.getByLabelText('Mot de passe'), {
+    fireEvent.change(screen.getByLabelText('Password'), {
       target: { value: 'correct horse battery staple' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Créer' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
 
     expect((await screen.findByRole('alert')).textContent).toBe('email already registered');
   });
@@ -79,11 +79,11 @@ describe('UsersPage', () => {
     const fake = await showUsers({ 'DELETE /auth/v1/admin/users/user-1': { status: 204 } });
     const firstRow = within(screen.getAllByRole('row')[1] as HTMLElement);
 
-    fireEvent.click(firstRow.getByRole('button', { name: 'Supprimer' }));
+    fireEvent.click(firstRow.getByRole('button', { name: 'Delete' }));
     expect(fake.calls.some((call) => call.method === 'DELETE')).toBe(false);
-    fireEvent.click(firstRow.getByRole('button', { name: 'Confirmer la suppression' }));
+    fireEvent.click(firstRow.getByRole('button', { name: 'Confirm deletion' }));
 
-    await screen.findAllByRole('button', { name: 'Supprimer' });
+    await screen.findAllByRole('button', { name: 'Delete' });
     expect(fake.calls.find((call) => call.method === 'DELETE')?.url.pathname).toBe(
       '/auth/v1/admin/users/user-1',
     );

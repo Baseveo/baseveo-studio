@@ -9,8 +9,8 @@ const connection = { url: 'http://127.0.0.1:54400', serviceKey: 'service-key', s
 function runScript(routes: Parameters<typeof fakeFetch>[0], script: string) {
   const fake = fakeFetch(routes);
   render(<SqlEditor client={createApiClient(connection, fake.fetch)} />);
-  fireEvent.change(screen.getByLabelText('Script SQL'), { target: { value: script } });
-  fireEvent.click(screen.getByRole('button', { name: /Exécuter/ }));
+  fireEvent.change(screen.getByLabelText('SQL script'), { target: { value: script } });
+  fireEvent.click(screen.getByRole('button', { name: /Run/ }));
   return fake;
 }
 
@@ -55,13 +55,13 @@ describe('SqlEditor', () => {
     );
 
     expect((await screen.findByRole('alert')).textContent).toBe(
-      'ligne 2, colonne 1 : syntax error at or near "SELEC"',
+      'line 2, column 1: syntax error at or near "SELEC"',
     );
   });
 });
 
 describe('locate', () => {
   it('turns a character position into a line and column', () => {
-    expect(locate('SELECT 1;\n  SELEC 2', 13)).toBe('ligne 2, colonne 3');
+    expect(locate('SELECT 1;\n  SELEC 2', 13)).toBe('line 2, column 3');
   });
 });

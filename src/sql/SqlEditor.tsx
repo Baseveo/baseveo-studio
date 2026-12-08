@@ -47,14 +47,13 @@ export function SqlEditor({ client }: SqlEditorProps) {
   }
 
   return (
-    <section aria-label="Éditeur SQL" className="sql-editor">
+    <section aria-label="SQL editor" className="sql-editor">
       <p className="warning">
-        Le SQL s&apos;exécute avec le propriétaire de la base : il contourne la RLS et peut tout
-        modifier. Un script s&apos;exécute dans une transaction, sauf s&apos;il contient ses propres
-        BEGIN et COMMIT.
+        SQL runs as the database owner: it bypasses RLS and can change anything. A script runs in
+        one transaction, unless it contains its own BEGIN and COMMIT.
       </p>
       <label>
-        Script SQL
+        SQL script
         <textarea
           value={script}
           spellCheck={false}
@@ -66,12 +65,12 @@ export function SqlEditor({ client }: SqlEditorProps) {
         />
       </label>
       <button type="button" onClick={() => void run()} disabled={running || script.trim() === ''}>
-        {running ? 'Exécution…' : 'Exécuter (Ctrl+Entrée)'}
+        {running ? 'Running…' : 'Run (Ctrl+Enter)'}
       </button>
 
       {failure !== null && (
         <p role="alert">
-          {failure.location !== null && <strong>{failure.location} : </strong>}
+          {failure.location !== null && <strong>{failure.location}: </strong>}
           {failure.message}
         </p>
       )}
@@ -88,8 +87,7 @@ function ResultTable({ result }: { readonly result: QueryResult }) {
     <figure className="result">
       <figcaption>
         {result.command}
-        {result.truncated &&
-          ` (seules les ${String(result.rows.length)} premières lignes sont affichées)`}
+        {result.truncated && ` (only the first ${String(result.rows.length)} rows are shown)`}
       </figcaption>
       {result.columns.length > 0 && (
         <div className="grid">
@@ -121,10 +119,10 @@ function ResultTable({ result }: { readonly result: QueryResult }) {
   );
 }
 
-/** "ligne 2, colonne 5" for a 1-based character position in script. */
+/** "line 2, column 5" for a 1-based character position in script. */
 export function locate(script: string, position: number): string {
   const before = script.slice(0, Math.max(0, position - 1)).split('\n');
   const line = before.length;
   const column = (before[before.length - 1]?.length ?? 0) + 1;
-  return `ligne ${String(line)}, colonne ${String(column)}`;
+  return `line ${String(line)}, column ${String(column)}`;
 }

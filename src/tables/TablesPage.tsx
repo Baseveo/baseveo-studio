@@ -41,7 +41,7 @@ export function TablesPage({ client, schema }: TablesPageProps) {
     return <p role="alert">{error}</p>;
   }
   if (tables === null) {
-    return <p>Chargement des tables…</p>;
+    return <p>Loading tables…</p>;
   }
   const selected = tables.find((table) => table.name === selectedName);
   return (

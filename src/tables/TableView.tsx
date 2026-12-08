@@ -93,7 +93,7 @@ export function TableView({ client, table }: TableViewProps) {
         <h2>{table.name}</h2>
         {table.kind === 'table' && !table.row_level_security && (
           <p className="warning">
-            RLS désactivée : toute clé qui a les droits sur cette table voit toutes ses lignes.
+            RLS disabled: any key with privileges on this table sees all its rows.
           </p>
         )}
         {editable ? (
@@ -103,10 +103,10 @@ export function TableView({ client, table }: TableViewProps) {
               setEditing({ mode: 'insert' });
             }}
           >
-            Ajouter une ligne
+            Add row
           </button>
         ) : (
-          <p>Lecture seule : seules les tables avec une clé primaire se modifient ici.</p>
+          <p>Read only: only tables with a primary key can be edited here.</p>
         )}
       </header>
 
@@ -157,7 +157,7 @@ export function TableView({ client, table }: TableViewProps) {
                           setEditing({ mode: 'edit', row });
                         }}
                       >
-                        Modifier
+                        Edit
                       </button>
                       {pendingDelete === row ? (
                         <>
@@ -166,7 +166,7 @@ export function TableView({ client, table }: TableViewProps) {
                             className="danger"
                             onClick={() => void confirmDelete(row)}
                           >
-                            Confirmer la suppression
+                            Confirm deletion
                           </button>
                           <button
                             type="button"
@@ -174,7 +174,7 @@ export function TableView({ client, table }: TableViewProps) {
                               setPendingDelete(null);
                             }}
                           >
-                            Garder
+                            Keep
                           </button>
                         </>
                       ) : (
@@ -184,7 +184,7 @@ export function TableView({ client, table }: TableViewProps) {
                             setPendingDelete(row);
                           }}
                         >
-                          Supprimer
+                          Delete
                         </button>
                       )}
                     </td>
@@ -194,7 +194,7 @@ export function TableView({ client, table }: TableViewProps) {
             })}
           </tbody>
         </table>
-        {!loading && rows.length === 0 && error === null && <p>Aucune ligne.</p>}
+        {!loading && rows.length === 0 && error === null && <p>No rows.</p>}
       </div>
 
       <nav aria-label="Pages" className="pages">
@@ -205,10 +205,10 @@ export function TableView({ client, table }: TableViewProps) {
             setOffset(Math.max(0, offset - pageSize));
           }}
         >
-          Précédentes
+          Previous
         </button>
         <span>
-          Lignes {rows.length === 0 ? 0 : offset + 1} à {offset + rows.length}
+          Rows {rows.length === 0 ? 0 : offset + 1} to {offset + rows.length}
         </span>
         <button
           type="button"
@@ -217,7 +217,7 @@ export function TableView({ client, table }: TableViewProps) {
             setOffset(offset + pageSize);
           }}
         >
-          Suivantes
+          Next
         </button>
       </nav>
     </section>

@@ -120,6 +120,6 @@ function convert(
   try {
     return { ok: true, value: JSON.parse(field.text) as unknown };
   } catch {
-    return { ok: false, error: `JSON invalide dans la colonne ${column.name}.` };
+    return { ok: false, error: `Invalid JSON in column ${column.name}.` };
   }
 }
