@@ -6,7 +6,8 @@ Baseveo's React (Vite) dashboard: table editor, SQL editor, users and files. It 
 
 - `pnpm dev`: development server
 - `pnpm check`: format, lint, type check, tests and build, to run before handing in a change
-- CI (`.github/workflows/check.yml`, on every push to `main` and every pull request): `pnpm check`
+- CI (`.github/workflows/check.yml`, on every push to `main` and every pull request): `pnpm check`, `go vet` and `go test` of `server/`, and a build of the image that is then started and asked for `/` and `/healthz`
+- Release (`.github/workflows/release.yml`, on a `vX.Y.Z` tag, the same as the services'): builds the image for amd64 and arm64 and pushes it to `ghcr.io/baseveo/baseveo-studio`
 - DCO (`.github/workflows/dco.yml`, on every pull request): fails if a commit is not signed off by its own author; rules in `CONTRIBUTING.md` of `Baseveo/.github`
 - Security (`.github/workflows/security.yml`, on every push to `main`, every pull request and every Monday): `pnpm audit --prod`, gitleaks on the whole history and zizmor on the workflows, through the workflow shared in `Baseveo/.github` and pinned to one of its commits; false positives of gitleaks go in `.gitleaksignore`
 
@@ -19,6 +20,7 @@ Baseveo's React (Vite) dashboard: table editor, SQL editor, users and files. It 
 - `src/users`: paginated account list, search by email, creation and deletion
 - `src/files`: buckets, a bucket's files, upload, download and deletion
 - `src/test-support`: fake `fetch` and test tables
+- `server/`: Go server of the published image (`Dockerfile`): serves `dist/` with security headers and `/healthz`; standard library only, so it needs no `vendor/`
 
 ## Rules not to break
 
