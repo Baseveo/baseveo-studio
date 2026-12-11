@@ -21,6 +21,7 @@ function table(overrides: Partial<Table> = {}): Table {
     estimated_rows: null,
     primary_key: ['id'],
     columns: [column('id', 'bigint'), column('title')],
+    foreign_keys: [],
     ...overrides,
   };
 }

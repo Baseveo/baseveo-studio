@@ -1,10 +1,9 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 
-import { createApiClient } from '../api/client';
+import { testClient } from '../test-support/client';
 import { fakeFetch } from '../test-support/fakeFetch';
-import { FilesPage, formatSize } from './FilesPage';
-
-const connection = { url: 'http://127.0.0.1:54400', serviceKey: 'service-key', schema: 'public' };
+import { FilesPage } from './FilesPage';
+import { formatSize } from './formatSize';
 
 const avatars = { id: 'avatars', public: false, created_at: '2026-12-05T10:00:00Z' };
 const note = {
@@ -25,7 +24,7 @@ async function showFiles(
     'GET /storage/v1/list/avatars': { body: [note] },
     ...routes,
   });
-  render(<FilesPage client={createApiClient(connection, fake.fetch)} saveFile={saveFile} />);
+  render(<FilesPage client={testClient(fake.fetch)} saveFile={saveFile} />);
   await screen.findByText('team/note.txt');
   return fake;
 }
@@ -77,20 +76,86 @@ describe('FilesPage', () => {
     expect(await contents?.text()).toBe('hello');
   });
 
-  it('creates a public bucket', async () => {
+  it('creates a public bucket with its limits', async () => {
     const fake = await showFiles({
       'POST /storage/v1/bucket': { status: 201, body: { ...avatars, id: 'logos', public: true } },
     });
+    const form = within(screen.getByRole('form', { name: 'New bucket' }));
 
-    fireEvent.change(screen.getByLabelText('New bucket name'), {
-      target: { value: 'logos' },
+    fireEvent.change(form.getByLabelText('New bucket name'), { target: { value: 'logos' } });
+    fireEvent.click(form.getByLabelText(/^Public/));
+    fireEvent.change(form.getByLabelText('Largest file'), { target: { value: '2' } });
+    fireEvent.change(form.getByLabelText('Allowed file types'), {
+      target: { value: 'image/svg+xml, image/png' },
     });
-    fireEvent.click(screen.getByLabelText('Public'));
-    fireEvent.click(screen.getByRole('button', { name: 'Create bucket' }));
+    fireEvent.click(form.getByRole('button', { name: 'Create bucket' }));
 
     await vi.waitFor(() => {
       expect(fake.calls.find((call) => call.method === 'POST')?.body).toEqual({
         id: 'logos',
+        public: true,
+        file_size_limit: 2 * 1024 * 1024,
+        allowed_mime_types: ['image/svg+xml', 'image/png'],
+      });
+    });
+  });
+
+  it('refuses a type that is not a media type before sending anything', async () => {
+    const fake = await showFiles({});
+    const form = within(screen.getByRole('form', { name: 'New bucket' }));
+
+    fireEvent.change(form.getByLabelText('New bucket name'), { target: { value: 'logos' } });
+    fireEvent.change(form.getByLabelText('Allowed file types'), { target: { value: 'png' } });
+    fireEvent.click(form.getByRole('button', { name: 'Create bucket' }));
+
+    expect((await form.findByRole('alert')).textContent).toMatch(/^png is not a media type/);
+    expect(fake.calls.some((call) => call.method === 'POST')).toBe(false);
+  });
+
+  it('shows the selected bucket visibility and limits', async () => {
+    await showFiles({
+      'GET /storage/v1/bucket': {
+        body: [{ ...avatars, file_size_limit: 1048576, allowed_mime_types: ['image/*'] }],
+      },
+    });
+
+    expect(screen.getByText('Private · files up to 1 MB · only image/*')).toBeDefined();
+  });
+
+  it('removes a limit when its field is emptied', async () => {
+    const limited = { ...avatars, file_size_limit: 1048576, allowed_mime_types: ['image/*'] };
+    const fake = await showFiles({
+      'GET /storage/v1/bucket': { body: [limited] },
+      'PUT /storage/v1/bucket/avatars': { body: limited },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit settings' }));
+    const form = within(screen.getByRole('form', { name: 'Settings of avatars' }));
+    fireEvent.change(form.getByLabelText('Largest file'), { target: { value: '' } });
+    fireEvent.click(form.getByRole('button', { name: 'Save settings' }));
+
+    await screen.findByRole('button', { name: 'Edit settings' });
+    expect(fake.calls.find((call) => call.method === 'PUT')?.body).toEqual({
+      public: false,
+      file_size_limit: null,
+      allowed_mime_types: ['image/*'],
+    });
+  });
+
+  it('makes a bucket public only after confirmation', async () => {
+    const fake = await showFiles({
+      'PUT /storage/v1/bucket/avatars': { body: { ...avatars, public: true } },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit settings' }));
+    const form = within(screen.getByRole('form', { name: 'Settings of avatars' }));
+    fireEvent.click(form.getByLabelText(/^Public/));
+    fireEvent.click(form.getByRole('button', { name: 'Save settings' }));
+    expect(fake.calls.some((call) => call.method === 'PUT')).toBe(false);
+    fireEvent.click(form.getByRole('button', { name: /^Confirm: anyone can read/ }));
+
+    await vi.waitFor(() => {
+      expect(fake.calls.find((call) => call.method === 'PUT')?.body).toMatchObject({
         public: true,
       });
     });

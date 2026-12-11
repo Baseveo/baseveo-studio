@@ -8,12 +8,14 @@ import { TableView } from './TableView';
 interface TablesPageProps {
   readonly client: ApiClient;
   readonly schema: string;
+  /** The table to open, from the URL; null opens the first one. */
+  readonly selectedName: string | null;
+  readonly onSelect: (name: string) => void;
 }
 
 /** Table editor: the tables of the schema beside the rows of the selected one. */
-export function TablesPage({ client, schema }: TablesPageProps) {
+export function TablesPage({ client, schema, selectedName, onSelect }: TablesPageProps) {
   const [tables, setTables] = useState<Table[] | null>(null);
-  const [selectedName, setSelectedName] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -22,7 +24,6 @@ export function TablesPage({ client, schema }: TablesPageProps) {
       (listed) => {
         if (current) {
           setTables(listed);
-          setSelectedName((previous) => previous ?? listed[0]?.name ?? null);
         }
       },
       (caught: unknown) => {
@@ -43,12 +44,18 @@ export function TablesPage({ client, schema }: TablesPageProps) {
   if (tables === null) {
     return <p>Loading tables…</p>;
   }
-  const selected = tables.find((table) => table.name === selectedName);
+  const selected =
+    selectedName === null ? tables[0] : tables.find((table) => table.name === selectedName);
   return (
     <div className="tables-page">
       <aside>
-        <TableList tables={tables} selectedName={selectedName} onSelect={setSelectedName} />
+        <TableList tables={tables} selectedName={selected?.name ?? null} onSelect={onSelect} />
       </aside>
+      {selected === undefined && selectedName !== null && (
+        <p role="alert">
+          There is no table {selectedName} in {schema}.
+        </p>
+      )}
       {selected !== undefined && <TableView key={selected.name} client={client} table={selected} />}
     </div>
   );

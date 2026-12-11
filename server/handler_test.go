@@ -25,7 +25,7 @@ func get(t *testing.T, handler http.Handler, path string) *httptest.ResponseReco
 }
 
 func TestServesIndexAtTheRootWithSecurityHeaders(t *testing.T) {
-	response := get(t, newHandler(testFiles(), "v1.0.0"), "/")
+	response := get(t, newHandler(testFiles(), "v1.0.0", http.NotFoundHandler()), "/")
 
 	if response.Code != http.StatusOK {
 		t.Fatalf("status %d, want 200", response.Code)
@@ -44,7 +44,7 @@ func TestServesIndexAtTheRootWithSecurityHeaders(t *testing.T) {
 }
 
 func TestServesHashedAssetsAsImmutable(t *testing.T) {
-	response := get(t, newHandler(testFiles(), "v1.0.0"), "/assets/index-abc.js")
+	response := get(t, newHandler(testFiles(), "v1.0.0", http.NotFoundHandler()), "/assets/index-abc.js")
 
 	if response.Code != http.StatusOK {
 		t.Fatalf("status %d, want 200", response.Code)
@@ -58,9 +58,9 @@ func TestServesHashedAssetsAsImmutable(t *testing.T) {
 }
 
 func TestNeverListsFoldersNorServesUnknownPaths(t *testing.T) {
-	handler := newHandler(testFiles(), "v1.0.0")
+	handler := newHandler(testFiles(), "v1.0.0", http.NotFoundHandler())
 
-	for _, path := range []string{"/assets/", "/assets", "/missing.js", "/../index.html/x", "/index.html/"} {
+	for _, path := range []string{"/assets/", "/assets/missing", "/missing.js", "/tables/missing.css", "/../index.html/x", "/index.html/"} {
 		// ServeMux first redirects a path that is not clean to its clean form.
 		if response := get(t, handler, path); response.Code != http.StatusNotFound && response.Code/100 != 3 {
 			t.Errorf("%s: status %d, want 404 or a redirect", path, response.Code)
@@ -69,7 +69,7 @@ func TestNeverListsFoldersNorServesUnknownPaths(t *testing.T) {
 }
 
 func TestReportsItsVersion(t *testing.T) {
-	response := get(t, newHandler(testFiles(), "v1.2.3"), "/healthz")
+	response := get(t, newHandler(testFiles(), "v1.2.3", http.NotFoundHandler()), "/healthz")
 
 	var body health
 	if err := json.NewDecoder(response.Body).Decode(&body); err != nil {
@@ -77,5 +77,30 @@ func TestReportsItsVersion(t *testing.T) {
 	}
 	if body != (health{Service: "studio", Status: "ok", Version: "v1.2.3"}) {
 		t.Errorf("health %+v", body)
+	}
+}
+
+func TestServesThePageAtScreenAddresses(t *testing.T) {
+	handler := newHandler(testFiles(), "dev", http.NotFoundHandler())
+	for _, path := range []string{"/sql", "/tables/public/todos"} {
+		response := get(t, handler, path)
+		if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), "<title>Baseveo Studio</title>") {
+			t.Errorf("%s: status %d, body %q, want index.html", path, response.Code, response.Body.String())
+		}
+		if response.Header().Get("Content-Security-Policy") == "" {
+			t.Errorf("%s: no Content-Security-Policy", path)
+		}
+	}
+}
+
+func TestTheAPIIsServedUnderItsPrefixAndThePageOnlyCallsItsOwnServer(t *testing.T) {
+	api := http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) { writer.WriteHeader(http.StatusTeapot) })
+	handler := newHandler(testFiles(), "dev", api)
+
+	if response := get(t, handler, "/api/meta/v1/schemas"); response.Code != http.StatusTeapot {
+		t.Errorf("/api/ status %d, want the API handler", response.Code)
+	}
+	if policy := get(t, handler, "/").Header().Get("Content-Security-Policy"); !strings.Contains(policy, "connect-src 'self';") {
+		t.Errorf("Content-Security-Policy %q, want connect-src 'self'", policy)
 	}
 }

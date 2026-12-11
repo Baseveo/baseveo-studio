@@ -62,10 +62,14 @@ jobs:
       - run: docker build --tag baseveo-studio:check .
       - name: Serve the built Studio and check it answers
         run: |
-          docker run --detach --name studio --publish 127.0.0.1:8080:8080 baseveo-studio:check
+          # The server refuses to start without a gateway and a key; none is called here.
+          docker run --detach --name studio --publish 127.0.0.1:8080:8080 \
+            --env STUDIO_API_URL=http://gateway.invalid:8000 --env SERVICE_ROLE_KEY=ci-placeholder \
+            baseveo-studio:check
           for attempt in 1 2 3 4 5; do
             curl -sf http://127.0.0.1:8080/healthz && break
             sleep 1
           done
           curl -sf http://127.0.0.1:8080/ | grep -q '<title>Baseveo Studio</title>'
+          curl -sf http://127.0.0.1:8080/api/config | grep -q '"schema":"public"'
           docker rm -f studio

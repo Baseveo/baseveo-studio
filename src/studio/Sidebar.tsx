@@ -1,0 +1,90 @@
+import type { MouseEvent } from 'react';
+
+import type { StudioLocation } from '../routing/location';
+import type { Route } from '../routing/routes';
+
+/** A link the host adds to the sidebar, such as Usage in the cloud console. */
+export interface HostLink {
+  readonly label: string;
+  readonly href: string;
+  /** Marks the link as the page shown. */
+  readonly current?: boolean;
+}
+
+/** The screens Studio owns, grouped as in the design of decision 0032. */
+const sections = [
+  {
+    label: 'Database',
+    entries: [
+      { screen: 'tables', label: 'Table editor', path: '/tables' },
+      { screen: 'sql', label: 'SQL editor', path: '/sql' },
+      { screen: 'schema', label: 'Schema', path: '/schema' },
+    ],
+  },
+  {
+    label: 'Auth',
+    entries: [
+      { screen: 'users', label: 'Users', path: '/users' },
+      { screen: 'policies', label: 'Policies', path: '/policies' },
+    ],
+  },
+  { label: 'Storage', entries: [{ screen: 'files', label: 'Buckets', path: '/files' }] },
+] as const satisfies readonly {
+  label: string;
+  entries: readonly { screen: Route['screen']; label: string; path: string }[];
+}[];
+
+interface SidebarProps {
+  readonly route: Route;
+  readonly location: StudioLocation;
+  /** The host's links, shown last under "Project". */
+  readonly hostLinks: readonly HostLink[];
+}
+
+/** Moves within Studio without reloading the page, unless the user asked for a new tab. */
+function followInside(
+  event: MouseEvent<HTMLAnchorElement>,
+  location: StudioLocation,
+  path: string,
+) {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+    return;
+  }
+  event.preventDefault();
+  location.navigate(path);
+}
+
+/** The project's sidebar: Studio's screens, then the host's links. */
+export function Sidebar({ route, location, hostLinks }: SidebarProps) {
+  return (
+    <nav className="studio-sidebar" aria-label="Project">
+      {sections.map((section) => (
+        <div key={section.label} className="studio-sidebar-section">
+          <span className="studio-sidebar-label">{section.label}</span>
+          {section.entries.map((entry) => (
+            <a
+              key={entry.screen}
+              href={location.href(entry.path)}
+              aria-current={route.screen === entry.screen ? 'page' : undefined}
+              onClick={(event) => {
+                followInside(event, location, entry.path);
+              }}
+            >
+              {entry.label}
+            </a>
+          ))}
+        </div>
+      ))}
+      {hostLinks.length > 0 && (
+        <div className="studio-sidebar-section">
+          <span className="studio-sidebar-label">Project</span>
+          {hostLinks.map((link) => (
+            <a key={link.href} href={link.href} aria-current={link.current ? 'page' : undefined}>
+              {link.label}
+            </a>
+          ))}
+        </div>
+      )}
+    </nav>
+  );
+}

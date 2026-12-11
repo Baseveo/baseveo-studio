@@ -1,11 +1,25 @@
 import react from '@vitejs/plugin-react';
+import { loadEnv } from 'vite';
 import { defineConfig } from 'vitest/config';
 
-export default defineConfig({
-  plugins: [react()],
-  test: {
-    environment: 'jsdom',
-    globals: true,
-    include: ['src/**/*.test.{ts,tsx}'],
-  },
+export default defineConfig(({ mode }) => {
+  // In development, /api/ goes to the Studio of a stack started by baseveo start, whose server
+  // adds the service_role key (decision 0033); STUDIO_DEV_API points elsewhere.
+  const developmentAPI = loadEnv(mode, '.', 'STUDIO_').STUDIO_DEV_API ?? 'http://127.0.0.1:54402';
+  return {
+    plugins: [react()],
+    build: {
+      // Fonts stay files: inlined as data: URLs, the image's Content Security Policy
+      // (font-src falls back to 'self') would block them.
+      assetsInlineLimit: (file: string) => (/\.woff2?$/.test(file) ? false : undefined),
+    },
+    server: {
+      proxy: { '/api': { target: developmentAPI, changeOrigin: true } },
+    },
+    test: {
+      environment: 'jsdom',
+      globals: true,
+      include: ['src/**/*.test.{ts,tsx}'],
+    },
+  };
 });

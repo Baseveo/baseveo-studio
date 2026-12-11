@@ -1,11 +1,9 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 
-import { createApiClient } from '../api/client';
+import { testClient } from '../test-support/client';
 import { fakeFetch } from '../test-support/fakeFetch';
 import { todosTable } from '../test-support/tables';
 import { TableView } from './TableView';
-
-const connection = { url: 'http://127.0.0.1:54400', serviceKey: 'service-key', schema: 'public' };
 
 const rows = [
   { id: 1, title: 'milk', done: null },
@@ -14,7 +12,7 @@ const rows = [
 
 async function showTodos(routes: Parameters<typeof fakeFetch>[0], table = todosTable) {
   const fake = fakeFetch({ 'GET /rest/v1/todos': { body: rows }, ...routes });
-  render(<TableView client={createApiClient(connection, fake.fetch)} table={table} />);
+  render(<TableView client={testClient(fake.fetch)} table={table} />);
   await screen.findByText('milk');
   return fake;
 }

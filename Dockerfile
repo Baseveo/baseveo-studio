@@ -1,5 +1,6 @@
 # Studio's published image: the files of `vite build`, served by the small Go server in
-# server/. Studio runs in the browser, so the image holds no key and calls no service.
+# server/, which also forwards Studio's calls to the gateway with the service_role key it gets
+# from its environment (STUDIO_API_URL, SERVICE_ROLE_KEY; decision 0033).
 
 # The built files are the same for every platform: build them once, on the runner's platform.
 FROM --platform=$BUILDPLATFORM node:24 AS web

@@ -1,142 +1,390 @@
-:root {
-  font-family: system-ui, sans-serif;
-  color: #1c1f24;
-  background: #f7f8fa;
-  --border: #d9dde3;
-  --accent: #2f6f5e;
+/*
+ * Studio's look, from the design of decision 0032: an ink sidebar, light content, the website's
+ * fonts and mint accent. Every rule is scoped to .baseveo-studio, so that the stylesheet changes
+ * nothing else on the page of a host that mounts Studio. The fonts are loaded by fonts.css, which
+ * the image imports and a host may import too.
+ */
+
+.baseveo-studio {
+  --ink: #061b2d;
+  --ink-raised: #12304a;
+  --paper: #f7f8f5;
+  --surface: #ffffff;
+  --text: #061b2d;
+  --text-soft: #3d4d58;
+  --text-muted: #5a6a74;
+  --sidebar-text: #b7c3cb;
+  --line: #e1e6e3;
+  --line-strong: #c9d3ce;
+  --mint: #59f3d0;
+  --mint-wash: #e4f8ef;
+  --green-text: #06704f;
+  --danger: #b3261e;
+  --warning: #8a5a00;
+  --body: 'Inter Variable', system-ui, sans-serif;
+  --mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+  --display: 'Bricolage Grotesque Variable', system-ui, sans-serif;
+
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  color: var(--text);
+  font-family: var(--body);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
 }
 
-body {
-  margin: 0;
-}
-
-button {
-  font: inherit;
-  padding: 0.3rem 0.7rem;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: white;
-  cursor: pointer;
-}
-
-button[aria-current] {
-  border-color: var(--accent);
-  color: var(--accent);
-  font-weight: 600;
-}
-
-button.danger {
-  border-color: #b3261e;
-  color: #b3261e;
-}
-
-input,
-textarea {
-  font: inherit;
-  padding: 0.3rem;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-}
-
-textarea {
-  font-family: ui-monospace, monospace;
-  width: 100%;
+.baseveo-studio *,
+.baseveo-studio *::before,
+.baseveo-studio *::after {
   box-sizing: border-box;
 }
 
-label {
+.baseveo-studio h1,
+.baseveo-studio h2,
+.baseveo-studio h3 {
+  margin: 0;
+  font-family: var(--display);
+  letter-spacing: -0.01em;
+}
+
+.baseveo-studio h2 {
+  font-size: 1.15rem;
+}
+
+.baseveo-studio a {
+  color: var(--green-text);
+  text-decoration: none;
+}
+
+.baseveo-studio a:hover {
+  text-decoration: underline;
+}
+
+.baseveo-studio :focus-visible {
+  outline: 2px solid var(--green-text);
+  outline-offset: 2px;
+}
+
+.baseveo-studio code,
+.baseveo-studio textarea,
+.baseveo-studio pre {
+  font-family: var(--mono);
+}
+
+/* Controls */
+
+.baseveo-studio button {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.baseveo-studio button:hover {
+  border-color: var(--text-muted);
+}
+
+.baseveo-studio button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.baseveo-studio button[type='submit'] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 600;
+}
+
+.baseveo-studio button.danger {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.baseveo-studio input,
+.baseveo-studio textarea,
+.baseveo-studio select {
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.baseveo-studio input[type='checkbox'] {
+  min-height: auto;
+}
+
+.baseveo-studio textarea {
+  width: 100%;
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.baseveo-studio label {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: 4px;
+  font-weight: 600;
 }
 
-small {
-  color: #6b7280;
-  font-weight: normal;
+.baseveo-studio label input,
+.baseveo-studio label textarea {
+  font-weight: 400;
 }
 
-[role='alert'] {
-  color: #b3261e;
+.baseveo-studio label.checkbox,
+.baseveo-studio .null-toggle {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
 }
 
-.warning {
-  color: #8a5a00;
+.baseveo-studio small {
+  color: var(--text-muted);
+  font-weight: 400;
 }
 
-.centered {
-  display: grid;
-  place-items: center;
-  min-height: 100vh;
+.baseveo-studio [role='alert'] {
+  color: var(--danger);
 }
 
-.connection {
+.baseveo-studio .warning {
+  color: var(--warning);
+}
+
+/* Top bar (the self-hosted image's; the cloud console brings its own) */
+
+.studio-top-bar {
   display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  width: min(28rem, 90vw);
-  padding: 1.5rem;
-  background: white;
-  border: 1px solid var(--border);
+  align-items: center;
+  gap: 14px;
+  min-height: 56px;
+  padding: 0 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+
+.studio-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 208px;
+  font-weight: 600;
+}
+
+.studio-brand img {
+  border-radius: 7px;
+}
+
+.studio-project {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
   border-radius: 8px;
 }
 
-.top-bar {
+.studio-project code {
+  font-size: 12px;
+}
+
+.studio-muted {
+  color: var(--text-muted);
+}
+
+.studio-badge {
+  margin-left: auto;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #eef1ef;
+  color: var(--text-soft);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Sidebar and screen */
+
+.studio-body {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.studio-sidebar {
+  flex: 1 1 200px;
+  max-width: 240px;
+  padding: 16px 12px 24px;
+  background: var(--ink);
+  color: var(--sidebar-text);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.studio-sidebar-section {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.studio-sidebar-label {
+  padding: 0 10px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #8fa2ae;
+}
+
+.baseveo-studio .studio-sidebar a {
   display: flex;
   align-items: center;
-  gap: 1rem;
-  padding: 0.5rem 1rem;
-  background: white;
-  border-bottom: 1px solid var(--border);
+  gap: 10px;
+  min-height: 36px;
+  padding: 0 10px 0 26px;
+  border-radius: 8px;
+  color: var(--sidebar-text);
 }
 
-.top-bar nav {
-  display: flex;
-  gap: 0.5rem;
+.baseveo-studio .studio-sidebar a:hover {
+  color: #ffffff;
+  text-decoration: none;
 }
 
-.top-bar .project {
-  margin-left: auto;
-  color: #6b7280;
+.baseveo-studio .studio-sidebar a[aria-current='page'] {
+  padding-left: 10px;
+  background: var(--ink-raised);
+  color: #ffffff;
+  font-weight: 600;
 }
 
-main {
-  padding: 1rem;
+.baseveo-studio .studio-sidebar a[aria-current='page']::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--mint);
 }
 
-.tables-page {
+.studio-screen {
+  flex: 999 1 560px;
+  min-width: 0;
+  padding: 24px 28px 40px;
+}
+
+@media (max-width: 760px) {
+  .studio-sidebar {
+    max-width: none;
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+}
+
+/* Loading and errors before Studio's settings are read */
+
+.studio-centered {
+  align-items: center;
+  justify-content: center;
+}
+
+/* Lists beside content: tables, buckets */
+
+.baseveo-studio .tables-page {
   display: grid;
-  grid-template-columns: 14rem 1fr;
-  gap: 1rem;
+  grid-template-columns: minmax(0, 13rem) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
 }
 
-.tables-page ul {
+@media (max-width: 760px) {
+  .baseveo-studio .tables-page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.baseveo-studio .tables-page aside {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.baseveo-studio .tables-page ul {
   list-style: none;
   margin: 0;
   padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
-.tables-page li button {
+.baseveo-studio .tables-page li button {
   width: 100%;
   text-align: left;
   border: none;
   background: none;
+  color: var(--text-soft);
 }
 
-.grid {
+.baseveo-studio .tables-page li button[aria-current] {
+  background: var(--mint-wash);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.baseveo-studio .table-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.baseveo-studio .table-header h2 {
+  font-size: 1.5rem;
+  font-weight: 800;
+}
+
+.baseveo-studio .actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+/* Grids of rows and results */
+
+.baseveo-studio .grid {
   overflow: auto;
-  background: white;
-  border: 1px solid var(--border);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
 }
 
-table {
+.baseveo-studio table {
+  width: 100%;
   border-collapse: collapse;
-  font-size: 0.9rem;
+  font-size: 13px;
 }
 
-th,
-td {
-  padding: 0.3rem 0.6rem;
-  border-bottom: 1px solid var(--border);
+.baseveo-studio th,
+.baseveo-studio td {
+  padding: 8px 12px;
+  border-bottom: 1px solid #eef1ef;
   text-align: left;
   white-space: nowrap;
   max-width: 24rem;
@@ -144,67 +392,452 @@ td {
   text-overflow: ellipsis;
 }
 
-td.null {
-  color: #9ca3af;
+.baseveo-studio th {
+  background: #fbfcfb;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.baseveo-studio td {
+  font-family: var(--mono);
+}
+
+.baseveo-studio td.null {
+  color: #8a96a0;
   font-style: italic;
 }
 
-td.actions {
-  display: flex;
-  gap: 0.25rem;
+.baseveo-studio td.actions {
+  /* Undoes the flex row of .actions, which would stack the buttons in a narrow cell. */
+  display: table-cell;
+  font-family: var(--body);
 }
 
-.row-form {
+.baseveo-studio td.actions button {
+  min-height: 28px;
+  padding: 0 10px;
+  margin-right: 6px;
+}
+
+.baseveo-studio .pages {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+  color: var(--text-muted);
+}
+
+/* Forms inside screens */
+
+.baseveo-studio .row-form {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
-  gap: 0.75rem;
-  padding: 1rem;
-  margin-bottom: 1rem;
-  background: white;
-  border: 1px solid var(--border);
+  gap: 14px;
+  padding: 18px;
+  margin-bottom: 16px;
+  background: var(--surface);
+  border: 1.5px solid var(--ink);
+  border-radius: 12px;
 }
 
-.row-form .null-toggle {
-  flex-direction: row;
-  align-items: center;
-}
-
-.row-form .actions {
-  display: flex;
-  gap: 0.5rem;
+.baseveo-studio .row-form .actions {
   grid-column: 1 / -1;
 }
 
-.pages {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  margin-top: 0.75rem;
-}
-
-.sql-editor {
+.baseveo-studio .bucket-form {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 8px;
+  margin-top: 16px;
 }
 
-.result {
+/* SQL editor */
+
+.baseveo-studio .sql-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.baseveo-studio .sql-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 20px;
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .baseveo-studio .sql-page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.baseveo-studio .sql-history {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.baseveo-studio .sql-history h2 {
+  font-size: 1rem;
+}
+
+.baseveo-studio .sql-history p {
+  margin: 0;
+  font-size: 13px;
+}
+
+.baseveo-studio .sql-history ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.baseveo-studio .sql-history li button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  min-height: auto;
+  padding: 6px 8px;
+  border-color: transparent;
+  text-align: left;
+}
+
+.baseveo-studio .sql-history li button:hover {
+  border-color: var(--line-strong);
+}
+
+.baseveo-studio .sql-history li code {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.baseveo-studio button.primary {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 600;
+}
+
+.baseveo-studio .result {
   margin: 0;
 }
 
-.result figcaption {
-  font-family: ui-monospace, monospace;
-  margin-bottom: 0.25rem;
+.baseveo-studio .result figcaption {
+  font-family: var(--mono);
+  margin-bottom: 6px;
+  color: var(--text-muted);
 }
 
-label.checkbox {
-  flex-direction: row;
-  align-items: center;
-}
+/* Policies */
 
-.bucket-form {
+.baseveo-studio .policies-page {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
-  margin-top: 1rem;
+  gap: 16px;
+  max-width: 980px;
+}
+
+.baseveo-studio .screen-header p {
+  margin: 6px 0 0;
+  color: var(--text-soft);
+}
+
+.baseveo-studio .policy-table {
+  padding: 16px 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.baseveo-studio .policy-table > header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.baseveo-studio .policy-table > header h3 {
+  font-family: var(--mono);
+  font-size: 1rem;
+}
+
+.baseveo-studio .policy-table > header .actions {
+  margin-left: auto;
+}
+
+.baseveo-studio .policy-table > p {
+  margin: 10px 0 0;
+}
+
+.baseveo-studio .badge {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.baseveo-studio .badge.on {
+  background: var(--mint-wash);
+  color: var(--green-text);
+}
+
+.baseveo-studio .badge.off {
+  background: #fbf0dc;
+  color: var(--warning);
+}
+
+.baseveo-studio .muted {
+  color: var(--text-muted);
+}
+
+.baseveo-studio .policy-list {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.baseveo-studio .policy-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.baseveo-studio .policy-list li > div:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+
+.baseveo-studio .policy-meta {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.baseveo-studio .policy-list code {
+  overflow-wrap: anywhere;
+}
+
+.baseveo-studio .policy-list code span {
+  color: var(--text-muted);
+}
+
+.baseveo-studio .policy-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 16px;
+  border: 1.5px solid var(--ink);
+  border-radius: 12px;
+}
+
+.baseveo-studio .policy-editor h3 {
+  font-size: 1rem;
+}
+
+.baseveo-studio .policy-templates {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: var(--text-muted);
+}
+
+.baseveo-studio .policy-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 12px;
+}
+
+.baseveo-studio .policy-editor fieldset {
+  display: flex;
+  gap: 8px 18px;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.baseveo-studio .policy-editor legend {
+  padding: 0 4px;
+  font-weight: 600;
+}
+
+.baseveo-studio .policy-sql {
+  margin: 0;
+}
+
+.baseveo-studio .policy-sql figcaption {
+  margin-bottom: 6px;
+  color: var(--text-muted);
+}
+
+.baseveo-studio .policy-sql pre {
+  margin: 0;
+  padding: 12px 14px;
+  overflow-x: auto;
+  background: var(--ink);
+  color: #e6f1ee;
+  border-radius: 8px;
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+/* Schema view */
+
+.baseveo-studio .schema-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.baseveo-studio .schema-canvas {
+  overflow: auto;
+  padding: 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background-image: radial-gradient(var(--line) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+.baseveo-studio .schema-diagram {
+  position: relative;
+}
+
+.baseveo-studio .schema-links {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+
+.baseveo-studio .schema-links path {
+  fill: none;
+  stroke: var(--green-text);
+  stroke-width: 1.5;
+}
+
+.baseveo-studio .schema-table {
+  position: absolute;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  box-shadow: 0 1px 2px rgb(6 27 45 / 6%);
+}
+
+.baseveo-studio .schema-table h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 12px;
+  background: var(--ink);
+  font-family: var(--mono);
+  font-size: 13px;
+}
+
+.baseveo-studio .schema-table h3 a {
+  color: var(--paper);
+}
+
+.baseveo-studio .schema-table h3 small {
+  color: var(--sidebar-text);
+}
+
+.baseveo-studio .schema-table ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.baseveo-studio .schema-table li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 12px;
+  border-top: 1px solid var(--line);
+  font-family: var(--mono);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.baseveo-studio .schema-table li small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.baseveo-studio .schema-column {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.baseveo-studio .schema-key {
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--mint-wash);
+  color: var(--green-text);
+  font-family: var(--body);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.baseveo-studio .schema-reference {
+  color: var(--green-text);
+}
+
+/* Bucket settings */
+
+.baseveo-studio .bucket-settings {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.baseveo-studio .bucket-settings p {
+  margin: 0;
+  color: var(--text-soft);
+}
+
+.baseveo-studio .bucket-settings-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 36rem;
+  margin-bottom: 16px;
+  padding: 16px;
+  background: var(--surface);
+  border: 1.5px solid var(--ink);
+  border-radius: 12px;
+}
+
+.baseveo-studio .size-limit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 6rem;
+  gap: 8px;
 }

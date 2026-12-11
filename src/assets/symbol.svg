@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 885 982" role="img" aria-label="Baseveo — symbole">
+  <title>Baseveo — symbole</title>
+  <defs>
+  <linearGradient id="body" x1="0.12" y1="0" x2="0.72" y2="1">
+    <stop offset="0" stop-color="#08BCA4"/>
+    <stop offset=".24" stop-color="#008D80"/>
+    <stop offset=".57" stop-color="#034652"/>
+    <stop offset="1" stop-color="#02192D"/>
+  </linearGradient>
+  <linearGradient id="bottom" x1="0.08" y1="0" x2=".76" y2="1">
+    <stop stop-color="#00696C"/>
+    <stop offset=".65" stop-color="#00B7A5"/>
+    <stop offset="1" stop-color="#00DEC0"/>
+  </linearGradient>
+  <linearGradient id="shadow" x1="0" y1="0" x2="1" y2=".7">
+    <stop stop-color="#034752"/><stop offset="1" stop-color="#00786F"/>
+  </linearGradient>
+  <linearGradient id="middle" x1=".40" y1="0" x2=".55" y2="1">
+    <stop stop-color="#00A783"/>
+    <stop offset=".45" stop-color="#08DDA0"/>
+    <stop offset="1" stop-color="#59F3D0"/>
+  </linearGradient>
+  <linearGradient id="arrow" x1=".10" y1=".2" x2=".90" y2=".8">
+    <stop stop-color="#F3FCFA"/>
+    <stop offset=".55" stop-color="#C9F9E9"/>
+    <stop offset="1" stop-color="#F0FCFA"/>
+  </linearGradient>
+  <linearGradient id="tile" x1=".18" y1="0" x2=".72" y2="1">
+    <stop stop-color="#0B2947"/><stop offset="1" stop-color="#031025"/>
+  </linearGradient>
+</defs>
+  <g transform="translate(60 60)"><g id="baseveo-mark" transform="translate(-255 -213)">
+  <path id="b-silhouette" fill="url(#body)" d="M335 213 H752 C876 213 975 310 975 451 C975 515 947 572 895 617 C973 654 1020 729 1020 825 C1020 965 908 1075 755 1075 H335 C290 1075 255 1040 255 995 V294 C255 249 290 213 335 213 Z"/>
+  <path id="lower-layer" fill="url(#bottom)" d="M255 816 L553 690 Q568 684 585 691 L841 830 Q870 843 870 872 Q870 899 842 913 L612 1007 Q569 1025 526 1008 L280 910 Q255 900 255 894 Z"/>
+  <path id="layer-depth" fill="url(#shadow)" d="M255 755 L568 621 L841 747 Q870 761 870 785 Q870 813 844 825 L610 920 Q568 938 526 921 L255 816 Z"/>
+  <path id="middle-layer" fill="url(#middle)" d="M255 754 L563 594 Q575 589 587 595 L841 702 Q870 714 870 736 Q870 758 842 771 L610 866 Q569 883 526 867 L275 772 Q255 763 255 754 Z"/>
+  <path id="forward-arrow" fill="url(#arrow)" d="M255 584 Q255 575 276 565 L518 461 Q535 454 535 437 V374 C535 357 551 347 567 354 L827 470 C853 481 854 507 828 520 L255 754 Z"/>
+</g></g>
+</svg>

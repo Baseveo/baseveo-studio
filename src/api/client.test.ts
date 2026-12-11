@@ -1,24 +1,30 @@
+import { testClient } from '../test-support/client';
 import { fakeFetch } from '../test-support/fakeFetch';
 import { ApiError, createApiClient } from './client';
+import { sameOriginTransport } from './transport';
 
-const connection = { url: 'http://127.0.0.1:54400/', serviceKey: 'service-key', schema: 'public' };
+/** The transport of the self-hosted image, answering through fetchFunction. */
+function selfHosted(fetchFunction: typeof fetch) {
+  return sameOriginTransport('http://127.0.0.1:54402', fetchFunction);
+}
 
 describe('createApiClient', () => {
-  it('sends the service key as API key and bearer, so the call stays service_role', async () => {
-    const fake = fakeFetch({ 'GET /meta/v1/schemas/public/tables': { body: { tables: [] } } });
+  it('sends the image calls to its own server without credentials, as the server adds the key', async () => {
+    const fake = fakeFetch({ 'GET /api/meta/v1/schemas/public/tables': { body: { tables: [] } } });
 
-    await createApiClient(connection, fake.fetch).listTables('public');
+    await createApiClient(selfHosted(fake.fetch)).listTables('public');
 
-    expect(fake.calls[0]?.headers).toMatchObject({
-      apikey: 'service-key',
-      Authorization: 'Bearer service-key',
-    });
+    expect(fake.calls[0]?.url.href).toBe(
+      'http://127.0.0.1:54402/api/meta/v1/schemas/public/tables',
+    );
+    expect(fake.calls[0]?.headers).toEqual({});
+    expect(fake.calls[0]?.credentials).toBeUndefined();
   });
 
   it('targets a row by its primary key when updating', async () => {
     const fake = fakeFetch({ 'PATCH /rest/v1/todos': { body: [] } });
 
-    await createApiClient(connection, fake.fetch).updateRow('todos', { id: 4 }, { done: 'true' });
+    await testClient(fake.fetch).updateRow('todos', { id: 4 }, { done: 'true' });
 
     const call = fake.calls[0];
     expect(call?.url.searchParams.get('id')).toBe('eq.4');
@@ -28,7 +34,7 @@ describe('createApiClient', () => {
   it('reads a page of rows in primary key order', async () => {
     const fake = fakeFetch({ 'GET /rest/v1/todos': { body: [] } });
 
-    await createApiClient(connection, fake.fetch).readRows('todos', {
+    await testClient(fake.fetch).readRows('todos', {
       limit: 50,
       offset: 100,
       orderBy: ['shop', 'id'],
@@ -48,7 +54,7 @@ describe('createApiClient', () => {
       },
     });
 
-    const failure = createApiClient(connection, fake.fetch).runQuery('SELEC 1');
+    const failure = testClient(fake.fetch).runQuery('SELEC 1');
 
     await expect(failure).rejects.toMatchObject({
       status: 400,
@@ -61,7 +67,7 @@ describe('createApiClient', () => {
   it('refuses a body that does not match the expected shape', async () => {
     const fake = fakeFetch({ 'GET /meta/v1/schemas/public/tables': { body: { tables: 'nope' } } });
 
-    const failure = createApiClient(connection, fake.fetch).listTables('public');
+    const failure = testClient(fake.fetch).listTables('public');
 
     await expect(failure).rejects.toMatchObject({ code: 'unexpected_response' });
   });
@@ -69,7 +75,7 @@ describe('createApiClient', () => {
   it('reports an unreachable gateway', async () => {
     const unreachable = (() => Promise.reject(new TypeError('Failed to fetch'))) as typeof fetch;
 
-    const failure = createApiClient(connection, unreachable).listTables('public');
+    const failure = createApiClient(selfHosted(unreachable)).listTables('public');
 
     await expect(failure).rejects.toBeInstanceOf(ApiError);
     await expect(failure).rejects.toMatchObject({ code: 'network_error' });
@@ -80,7 +86,7 @@ describe('user and file calls', () => {
   it('asks the auth admin API for a page of users matching an email', async () => {
     const fake = fakeFetch({ 'GET /auth/v1/admin/users': { body: { users: [], total: 0 } } });
 
-    await createApiClient(connection, fake.fetch).listUsers({
+    await testClient(fake.fetch).listUsers({
       page: 2,
       perPage: 25,
       email: 'alice',
@@ -96,9 +102,7 @@ describe('user and file calls', () => {
   it('accepts the empty answer of a deletion', async () => {
     const fake = fakeFetch({ 'DELETE /auth/v1/admin/users/user-1': { status: 204 } });
 
-    await expect(createApiClient(connection, fake.fetch).deleteUser('user-1')).resolves.toBe(
-      undefined,
-    );
+    await expect(testClient(fake.fetch).deleteUser('user-1')).resolves.toBe(undefined);
   });
 
   it('uploads a file as it is, keeping the folders of its name', async () => {
@@ -115,11 +119,7 @@ describe('user and file calls', () => {
     });
     const file = new Blob(['png'], { type: 'image/png' });
 
-    const uploaded = await createApiClient(connection, fake.fetch).uploadObject(
-      'avatars',
-      'team/a b.png',
-      file,
-    );
+    const uploaded = await testClient(fake.fetch).uploadObject('avatars', 'team/a b.png', file);
 
     expect(uploaded).toEqual(stored);
     expect(fake.calls[0]?.headers['Content-Type']).toBe('image/png');
@@ -129,10 +129,7 @@ describe('user and file calls', () => {
   it('downloads the contents of a file', async () => {
     const fake = fakeFetch({ 'GET /storage/v1/object/avatars/notes.txt': { file: 'hello' } });
 
-    const contents = await createApiClient(connection, fake.fetch).downloadObject(
-      'avatars',
-      'notes.txt',
-    );
+    const contents = await testClient(fake.fetch).downloadObject('avatars', 'notes.txt');
 
     expect(await contents.text()).toBe('hello');
   });
@@ -145,8 +142,25 @@ describe('user and file calls', () => {
       },
     });
 
-    await expect(
-      createApiClient(connection, fake.fetch).deleteBucket('avatars'),
-    ).rejects.toMatchObject({ status: 409, code: 'bucket_not_empty' });
+    await expect(testClient(fake.fetch).deleteBucket('avatars')).rejects.toMatchObject({
+      status: 409,
+      code: 'bucket_not_empty',
+    });
+  });
+
+  it('sends a session host its own headers and cookies, under its base path', async () => {
+    const fake = fakeFetch({
+      'GET /api/projects/abc/meta/v1/schemas/public/tables': { body: { tables: [] } },
+    });
+
+    await createApiClient({
+      baseURL: 'https://console.example.test/api/projects/abc',
+      headers: () => ({ 'X-Requested-With': 'studio' }),
+      credentials: 'include',
+      fetch: fake.fetch,
+    }).listTables('public');
+
+    expect(fake.calls[0]?.headers).toEqual({ 'X-Requested-With': 'studio' });
+    expect(fake.calls[0]?.credentials).toBe('include');
   });
 });

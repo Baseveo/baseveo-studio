@@ -1,5 +1,6 @@
 # Runs when a version tag (v1.2.3, v1.2.3-rc.1) is pushed, with the same tag as the services:
-# builds the Studio image for amd64 and arm64 and pushes it to ghcr.io. A final version also
+# builds the Studio image for amd64 and arm64 and pushes it to ghcr.io, and publishes the
+# @baseveo/studio package that the cloud console mounts (decision 0032). A final version also
 # moves latest.
 name: release
 
@@ -45,3 +46,34 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           # Reported by /healthz, so that a self-hoster can tell which version is running.
           build-args: VERSION=${{ github.ref_name }}
+
+  # The project screens as a package, on the organization's GitHub Packages registry, which the
+  # private baseveo-cloud repository can read; at the tag's version, without its v.
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.33.3
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          registry-url: https://npm.pkg.github.com
+          scope: '@baseveo'
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:package
+      - name: Publish at the tag's version
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          npm version --no-git-tag-version "${TAG#v}"
+          case "$TAG" in
+            *-*) channel=next ;;
+            *) channel=latest ;;
+          esac
+          pnpm publish --no-git-checks --tag "$channel"

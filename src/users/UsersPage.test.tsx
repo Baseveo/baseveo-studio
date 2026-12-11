@@ -1,10 +1,8 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 
-import { createApiClient } from '../api/client';
+import { testClient } from '../test-support/client';
 import { fakeFetch } from '../test-support/fakeFetch';
 import { UsersPage } from './UsersPage';
-
-const connection = { url: 'http://127.0.0.1:54400', serviceKey: 'service-key', schema: 'public' };
 
 const alice = { id: 'user-1', email: 'alice@example.com', created_at: '2026-12-05T10:00:00Z' };
 const bob = { id: 'user-2', email: 'bob@example.com', created_at: '2026-12-05T11:00:00Z' };
@@ -14,7 +12,7 @@ async function showUsers(routes: Parameters<typeof fakeFetch>[0]) {
     'GET /auth/v1/admin/users': { body: { users: [alice, bob], total: 2 } },
     ...routes,
   });
-  render(<UsersPage client={createApiClient(connection, fake.fetch)} />);
+  render(<UsersPage client={testClient(fake.fetch)} />);
   await screen.findByText('alice@example.com');
   return fake;
 }

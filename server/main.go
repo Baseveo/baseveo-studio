@@ -1,5 +1,8 @@
-// Command server serves Studio's built files (vite build) in the published image. Studio runs
-// entirely in the browser: the server only sends files, holds no key and calls no service.
+// Command server serves Studio in the published image (decision 0033): the built files (vite
+// build), and under /api/ the gateway routes Studio uses, called with the service_role key it
+// holds. The key never reaches the browser. The server adds no sign-in of its own: locally it
+// is only published on the loopback, on a server it sits behind the proxy's basic
+// authentication.
 package main
 
 import (
@@ -9,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 )
@@ -23,10 +27,15 @@ func main() {
 		slog.Error("no index.html in STUDIO_ROOT", "root", root, "error", err)
 		os.Exit(1)
 	}
+	settings, err := readAPISettings(os.Getenv)
+	if err != nil {
+		slog.Error("Studio is not configured", "error", err)
+		os.Exit(1)
+	}
 
 	server := &http.Server{
 		Addr:              ":" + port,
-		Handler:           newHandler(os.DirFS(root), version),
+		Handler:           newHandler(os.DirFS(root), version, newAPIHandler(settings)),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      30 * time.Second,
@@ -49,6 +58,34 @@ func main() {
 		slog.Error("server stopped", "error", err)
 		os.Exit(1)
 	}
+}
+
+// readAPISettings reads the proxy's settings; STUDIO_API_URL and SERVICE_ROLE_KEY are required.
+func readAPISettings(lookup func(string) string) (apiSettings, error) {
+	rawURL, serviceKey := lookup("STUDIO_API_URL"), lookup("SERVICE_ROLE_KEY")
+	if rawURL == "" || serviceKey == "" {
+		return apiSettings{}, errors.New("set STUDIO_API_URL (the gateway, such as http://gateway:8000) and SERVICE_ROLE_KEY")
+	}
+	target, err := parseAPIURL(rawURL)
+	if err != nil {
+		return apiSettings{}, err
+	}
+	schema := lookup("STUDIO_SCHEMA")
+	if schema == "" {
+		schema = "public"
+	}
+	hosts := lookup("STUDIO_ALLOWED_HOSTS")
+	if hosts == "" {
+		// Locally Studio is only published on the loopback.
+		hosts = "127.0.0.1,localhost,::1"
+	}
+	allowed := []string{}
+	for host := range strings.SplitSeq(hosts, ",") {
+		if trimmed := strings.TrimSpace(host); trimmed != "" {
+			allowed = append(allowed, trimmed)
+		}
+	}
+	return apiSettings{target: target, serviceKey: serviceKey, schema: schema, allowedHosts: allowed}, nil
 }
 
 func environment(name, fallback string) string {

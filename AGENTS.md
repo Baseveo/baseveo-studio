@@ -1,30 +1,38 @@
 # baseveo-studio
 
-Baseveo's React (Vite) dashboard: table editor, SQL editor, users and files. It goes through the gateway, never directly to the services: `/meta/v1` for the catalog and SQL, `/rest/v1` for rows, `/auth/v1/admin` for accounts, `/storage/v1` for files, always with the `service_role` key.
+Baseveo's React (Vite) dashboard: table editor, SQL editor, users, access policies and files. It goes through the gateway, never directly to the services: `/meta/v1` for the catalog and SQL, `/rest/v1` for rows, `/auth/v1/admin` for accounts, `/storage/v1` for files, always as `service_role`, through the server of its host, which holds the key (decision 0033): the image's own server in `server/`, the cloud API in the console.
+
+Its project screens are also those of the cloud console (decision 0032 in `baseveo-docs`): this repository publishes them as the `@baseveo/studio` package, which a host mounts with a transport (base URL and credentials), a location (path and navigation) and its own top bar and sidebar links. The image is the self-hosted host; the cloud console, in the private `baseveo-cloud`, is the other. Nothing cloud-only goes here.
 
 ## Commands
 
 - `pnpm dev`: development server
-- `pnpm check`: format, lint, type check, tests and build, to run before handing in a change
+- `pnpm check`: format, lint, type check, tests, the image's build and the package's build (`pnpm build:package`, into `dist-package/`), to run before handing in a change
 - CI (`.github/workflows/check.yml`, on every push to `main` and every pull request): `pnpm check`, `go vet` and `go test` of `server/`, and a build of the image that is then started and asked for `/` and `/healthz`
-- Release (`.github/workflows/release.yml`, on a `vX.Y.Z` tag, the same as the services'): builds the image for amd64 and arm64 and pushes it to `ghcr.io/baseveo/baseveo-studio`
+- Release (`.github/workflows/release.yml`, on a `vX.Y.Z` tag, the same as the services'): builds the image for amd64 and arm64 and pushes it to `ghcr.io/baseveo/baseveo-studio`, and publishes `@baseveo/studio` at the same version on the organization's GitHub Packages npm registry
 - DCO (`.github/workflows/dco.yml`, on every pull request): fails if a commit is not signed off by its own author; rules in `CONTRIBUTING.md` of `Baseveo/.github`
 - Security (`.github/workflows/security.yml`, on every push to `main`, every pull request and every Monday): `pnpm audit --prod`, gitleaks on the whole history and zizmor on the workflows, through the workflow shared in `Baseveo/.github` and pinned to one of its commits; false positives of gitleaks go in `.gitleaksignore`
 
 ## Structure
 
-- `src/api`: HTTP client for the gateway (`client.ts`) and zod schemas of the responses (`schemas.ts`). Studio does not use the `@baseveo/baseveo-js` SDK yet: it is not published on npm, and CI only has this repo.
-- `src/connection`: connection form, connection kept in `sessionStorage`
+- `src/index.ts`: entry of the `@baseveo/studio` package; `vite.package.config.ts` and `tsconfig.package.json` build it. Its stylesheet is `src/styles.css`, every rule scoped to `.baseveo-studio`; `src/fonts.css` loads the fonts
+- `src/studio`: the `Studio` component (sidebar and screen of the current route) and its sidebar
+- `src/routing`: screens and their paths (`/tables/<schema>/<table>`, `/sql`, `/schema`, `/users`, `/policies`, `/files`), relative to the host's base path
+- `src/api`: HTTP client for the gateway (`client.ts`), the transport a host gives it (`transport.ts`) and zod schemas of the responses (`schemas.ts`). Studio does not use the `@baseveo/baseveo-js` SDK yet: it is not published on npm, and CI only has this repo.
+- `src/app`: the self-hosted host, built into the image: settings read from `/api/config`, the same-origin transport, top bar, location from the browser's history
 - `src/tables`: table list, paginated grid, row form, value conversions (`rowValues.ts`)
 - `src/sql`: SQL editor and result display
 - `src/users`: paginated account list, search by email, creation and deletion
+- `src/schema`: schema view; `schemaLayout.ts` places the tables and draws the references with fixed sizes, without measuring the page
+- `src/policies`: row level security and policies of the exposed schema; `policySql.ts` writes the statements, which run through `/meta/v1/query` in one transaction
 - `src/files`: buckets, a bucket's files, upload, download and deletion
-- `src/test-support`: fake `fetch` and test tables
-- `server/`: Go server of the published image (`Dockerfile`): serves `dist/` with security headers and `/healthz`; standard library only, so it needs no `vendor/`
+- `src/test-support`: fake `fetch`, the test API client and test tables
+- `server/`: Go server of the published image (`Dockerfile`): serves `dist/` with security headers and `/healthz`, and `index.html` at every screen address; standard library only, so it needs no `vendor/`
 
 ## Rules not to break
 
-- The `service_role` key stays in `sessionStorage`, never in `localStorage` or in the URL.
+- The `service_role` key never reaches the browser: the image's server adds it to the routes it forwards, and only to those (`forwardedPrefixes` in `server/proxy.go`). That server refuses cross-site requests and unknown host names, since it asks for no password.
+- A project screen works the same in both hosts: it depends on no cloud-only service, and it saves nothing about the project outside the project's database, except per-browser state in `localStorage`.
 - A row is edited or deleted by its primary key only; without a primary key, the table is read-only.
 - A deletion (row, user, file, bucket) asks for confirmation.
 - The interface is in English.

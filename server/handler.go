@@ -10,10 +10,10 @@ import (
 	"strings"
 )
 
-// contentSecurityPolicy lets the page load only its own files. connect-src stays open because
-// the user types the address of their gateway, which can be any origin.
+// contentSecurityPolicy lets the page load only its own files and call only its own server,
+// which forwards to the gateway (decision 0033).
 const contentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self'; " +
-	"img-src 'self' data: blob:; connect-src *; object-src 'none'; base-uri 'none'; " +
+	"img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; " +
 	"form-action 'none'; frame-ancestors 'none'"
 
 type health struct {
@@ -22,10 +22,13 @@ type health struct {
 	Version string `json:"version"`
 }
 
-// newHandler serves the files of files, index.html at the root, and the version at /healthz.
-// Folders are never listed: Studio has a single page, so any other path is a 404.
-func newHandler(files fs.FS, version string) http.Handler {
+// newHandler serves the files of files, the version at /healthz, api under /api/, and
+// index.html at the root and at every screen address (/tables/public/todos), where Studio reads
+// its route from the URL. Folders are never listed, and a missing file (a name with an
+// extension, or under assets/) is a 404 rather than the page.
+func newHandler(files fs.FS, version string, api http.Handler) http.Handler {
 	router := http.NewServeMux()
+	router.Handle("/api/", api)
 	router.HandleFunc("GET /healthz", func(writer http.ResponseWriter, _ *http.Request) {
 		writer.Header().Set("Content-Type", "application/json")
 		writer.Header().Set("Cache-Control", "no-store")
@@ -33,7 +36,14 @@ func newHandler(files fs.FS, version string) http.Handler {
 			slog.Warn("health response not written", "error", err)
 		}
 	})
-	router.HandleFunc("GET /", func(writer http.ResponseWriter, request *http.Request) {
+	// "/" rather than "GET /": a method on one pattern and not on the other would make the two
+	// conflict for ServeMux.
+	router.HandleFunc("/", func(writer http.ResponseWriter, request *http.Request) {
+		if request.Method != http.MethodGet && request.Method != http.MethodHead {
+			writer.Header().Set("Allow", "GET, HEAD")
+			http.Error(writer, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
 		setSecurityHeaders(writer.Header())
 		name := strings.TrimPrefix(request.URL.Path, "/")
 		if name == "" {
@@ -43,6 +53,9 @@ func newHandler(files fs.FS, version string) http.Handler {
 		if !fs.ValidPath(name) {
 			http.NotFound(writer, request)
 			return
+		}
+		if isScreenAddress(name) {
+			name = "index.html"
 		}
 		contents, info, err := open(files, name)
 		if err != nil {
@@ -64,6 +77,16 @@ func newHandler(files fs.FS, version string) http.Handler {
 		http.ServeContent(writer, request, name, info.ModTime(), contents)
 	})
 	return router
+}
+
+// isScreenAddress reports whether name is the address of a Studio screen rather than of a file:
+// files have an extension, and everything under assets/ is a file.
+func isScreenAddress(name string) bool {
+	if name == "index.html" || strings.HasPrefix(name, "assets/") {
+		return false
+	}
+	last := name[strings.LastIndex(name, "/")+1:]
+	return !strings.Contains(last, ".")
 }
 
 // open reads a regular file of files; a folder counts as missing.

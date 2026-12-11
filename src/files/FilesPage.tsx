@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useState, type SubmitEvent } from 'react';
 
-import { errorMessage, type ApiClient } from '../api/client';
+import { errorMessage, type ApiClient, type BucketSettings } from '../api/client';
 import type { Bucket, StoredObject } from '../api/schemas';
+import { BucketSettingsPanel, SettingsFields } from './BucketSettingsForm';
+import { emptySettingsText, parseSettings, type SettingsText } from './bucketSettings';
+import { formatSize } from './formatSize';
 
 /** Files per page of a bucket. */
 export const filesPerPage = 100;
@@ -36,13 +39,23 @@ export function FilesPage({ client, saveFile = saveWithLink }: FilesPageProps) {
     void loadBuckets();
   }, [loadBuckets]);
 
-  async function createBucket(id: string, isPublic: boolean): Promise<string | null> {
+  async function createBucket(id: string, settings: BucketSettings): Promise<string | null> {
     try {
-      await client.createBucket(id, isPublic);
+      await client.createBucket(id, settings);
     } catch (caught) {
       return errorMessage(caught);
     }
     setSelectedId(id);
+    await loadBuckets();
+    return null;
+  }
+
+  async function updateBucket(id: string, settings: BucketSettings): Promise<string | null> {
+    try {
+      await client.updateBucket(id, settings);
+    } catch (caught) {
+      return errorMessage(caught);
+    }
     await loadBuckets();
     return null;
   }
@@ -120,6 +133,11 @@ export function FilesPage({ client, saveFile = saveWithLink }: FilesPageProps) {
                 </button>
               )}
             </div>
+            <BucketSettingsPanel
+              key={`settings-${selected.id}`}
+              bucket={selected}
+              onSave={(settings) => updateBucket(selected.id, settings)}
+            />
             <BucketFiles key={selected.id} client={client} bucket={selected} saveFile={saveFile} />
           </>
         )}
@@ -227,6 +245,8 @@ function BucketFiles({ client, bucket, saveFile }: BucketFilesProps) {
           Upload a file{' '}
           <input
             type="file"
+            // The browser offers the accepted types first; the storage service still checks.
+            accept={bucket.allowed_mime_types?.join(',')}
             onChange={(event) => {
               void upload(event.target.files);
               event.target.value = '';
@@ -327,21 +347,26 @@ function BucketFiles({ client, bucket, saveFile }: BucketFilesProps) {
 
 interface NewBucketFormProps {
   /** Resolves to an error message to show, or null once the bucket exists. */
-  readonly onCreate: (id: string, isPublic: boolean) => Promise<string | null>;
+  readonly onCreate: (id: string, settings: BucketSettings) => Promise<string | null>;
 }
 
 function NewBucketForm({ onCreate }: NewBucketFormProps) {
   const [id, setId] = useState('');
-  const [isPublic, setIsPublic] = useState(false);
+  const [text, setText] = useState<SettingsText>(emptySettingsText);
   const [error, setError] = useState<string | null>(null);
 
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    const failure = await onCreate(id, isPublic);
+    const parsed = parseSettings(text);
+    if (!parsed.ok) {
+      setError(parsed.message);
+      return;
+    }
+    const failure = await onCreate(id, parsed.settings);
     setError(failure);
     if (failure === null) {
       setId('');
-      setIsPublic(false);
+      setText(emptySettingsText);
     }
   }
 
@@ -357,33 +382,11 @@ function NewBucketForm({ onCreate }: NewBucketFormProps) {
           }}
         />
       </label>
-      <label className="checkbox">
-        <input
-          type="checkbox"
-          checked={isPublic}
-          onChange={(event) => {
-            setIsPublic(event.target.checked);
-          }}
-        />{' '}
-        Public
-      </label>
+      <SettingsFields text={text} onChange={setText} />
       {error !== null && <p role="alert">{error}</p>}
       <button type="submit">Create bucket</button>
     </form>
   );
-}
-
-/** Size in bytes written for people: 1,234 bytes, 12.3 KB, 4.5 MB. */
-export function formatSize(bytes: number): string {
-  const units = ['bytes', 'KB', 'MB', 'GB'] as const;
-  let value = bytes;
-  let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit++;
-  }
-  const digits = unit === 0 ? 0 : 1;
-  return `${value.toLocaleString('en-US', { maximumFractionDigits: digits })} ${units[unit] ?? ''}`;
 }
 
 /** Saves contents through a temporary link, the way browsers download a generated file. */

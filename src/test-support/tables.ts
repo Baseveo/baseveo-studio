@@ -29,4 +29,5 @@ export const todosTable: Table = {
     column('title', 'text', { nullable: false }),
     column('done', 'boolean'),
   ],
+  foreign_keys: [],
 };

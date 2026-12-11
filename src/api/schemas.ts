@@ -15,6 +15,15 @@ export const columnSchema = z.object({
   generated: z.boolean(),
 });
 
+/** A reference from columns of a table to the key of another table, maybe in another schema. */
+export const foreignKeySchema = z.object({
+  name: z.string(),
+  columns: z.array(z.string()),
+  referenced_schema: z.string(),
+  referenced_table: z.string(),
+  referenced_columns: z.array(z.string()),
+});
+
 /** A table or view of a schema, as the meta service describes it. */
 export const tableSchema = z.object({
   name: z.string(),
@@ -23,10 +32,30 @@ export const tableSchema = z.object({
   estimated_rows: z.number().nullable(),
   primary_key: z.array(z.string()),
   columns: z.array(columnSchema),
+  // A meta service older than Studio's schema view does not send them.
+  foreign_keys: z.array(foreignKeySchema).default([]),
 });
 
 /** Body of GET /meta/v1/schemas/{schema}/tables. */
 export const tablesResponseSchema = z.object({ tables: z.array(tableSchema) });
+
+/** Body of GET /meta/v1/schemas. */
+export const schemasResponseSchema = z.object({ schemas: z.array(z.string()) });
+
+/** A row level security policy, as the meta service describes it. */
+export const policySchema = z.object({
+  table: z.string(),
+  name: z.string(),
+  command: z.enum(['ALL', 'SELECT', 'INSERT', 'UPDATE', 'DELETE']),
+  permissive: z.boolean(),
+  /** ["public"] for a policy that applies to every role. */
+  roles: z.array(z.string()),
+  using: z.string().nullable(),
+  with_check: z.string().nullable(),
+});
+
+/** Body of GET /meta/v1/schemas/{schema}/policies. */
+export const policiesResponseSchema = z.object({ policies: z.array(policySchema) });
 
 /** Result of one statement run by the SQL editor. Values are text, as Postgres prints them. */
 export const queryResultSchema = z.object({
@@ -65,6 +94,10 @@ export const usersResponseSchema = z.object({ users: z.array(userSchema), total:
 export const bucketSchema = z.object({
   id: z.string(),
   public: z.boolean(),
+  /** Largest file in bytes; null for the storage service's own limit. */
+  file_size_limit: z.number().nullable().default(null),
+  /** Accepted media types; null for any. */
+  allowed_mime_types: z.array(z.string()).nullable().default(null),
   created_at: z.string(),
 });
 
@@ -80,8 +113,12 @@ export const storedObjectSchema = z.object({
 
 /** A column of a table or view. */
 export type Column = z.infer<typeof columnSchema>;
+/** A reference from columns of a table to another table's key. */
+export type ForeignKey = z.infer<typeof foreignKeySchema>;
 /** A table or view of a schema. */
 export type Table = z.infer<typeof tableSchema>;
+/** A row level security policy. */
+export type Policy = z.infer<typeof policySchema>;
 /** Result of one statement run by the SQL editor. */
 export type QueryResult = z.infer<typeof queryResultSchema>;
 /** A row read through the rest service. */

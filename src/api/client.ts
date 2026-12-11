@@ -1,22 +1,25 @@
 /**
  * HTTP client for the gateway of one Baseveo project. Studio calls the meta service for the
  * catalog and SQL, the rest service for rows, the auth admin API for users and the storage
- * service for files, always with the service_role key.
+ * service for files, always as service_role: the transport given by the host carries the
+ * credentials.
  * @module
  */
 import { z } from 'zod';
 
-import type { Connection } from '../connection/connection';
 import {
   bucketSchema,
   errorBodySchema,
+  policiesResponseSchema,
   queryResponseSchema,
   rowsSchema,
+  schemasResponseSchema,
   storedObjectSchema,
   tablesResponseSchema,
   userSchema,
   usersResponseSchema,
   type Bucket,
+  type Policy,
   type QueryResult,
   type Row,
   type StoredObject,
@@ -24,6 +27,7 @@ import {
   type User,
   type UsersPage,
 } from './schemas';
+import type { Transport } from './transport';
 
 /** An error answered by the gateway or a service, or a body Studio could not understand. */
 export class ApiError extends Error {
@@ -80,8 +84,11 @@ export interface ObjectSearch {
 
 /** Calls Studio needs, bound to one project. */
 export interface ApiClient {
+  listSchemas(): Promise<string[]>;
   listTables(schema: string): Promise<Table[]>;
-  runQuery(script: string): Promise<QueryResult[]>;
+  listPolicies(schema: string): Promise<Policy[]>;
+  /** Runs script; aborting signal closes the request, which makes Postgres stop the script. */
+  runQuery(script: string, signal?: AbortSignal): Promise<QueryResult[]>;
   readRows(table: string, page: RowPage): Promise<Row[]>;
   insertRow(table: string, values: Row): Promise<Row[]>;
   updateRow(table: string, key: RowKey, values: Row): Promise<Row[]>;
@@ -90,7 +97,9 @@ export interface ApiClient {
   createUser(email: string, password: string): Promise<User>;
   deleteUser(id: string): Promise<void>;
   listBuckets(): Promise<Bucket[]>;
-  createBucket(id: string, isPublic: boolean): Promise<Bucket>;
+  createBucket(id: string, settings: BucketSettings): Promise<Bucket>;
+  /** Replaces the bucket's visibility and limits; a null limit removes it. */
+  updateBucket(id: string, settings: BucketSettings): Promise<Bucket>;
   deleteBucket(id: string): Promise<void>;
   listObjects(bucket: string, search: ObjectSearch): Promise<StoredObject[]>;
   /** Uploads a file; an existing file of the same name is not replaced. */
@@ -99,24 +108,40 @@ export interface ApiClient {
   deleteObject(bucket: string, name: string): Promise<void>;
 }
 
+/** A bucket's visibility and limits, as Studio sends them. */
+export interface BucketSettings {
+  readonly public: boolean;
+  /** Largest file in bytes, or null for the storage service's own limit. */
+  readonly fileSizeLimit: number | null;
+  /** Accepted media types (image/png, image/*), or null for any. */
+  readonly allowedMimeTypes: readonly string[] | null;
+}
+
+/** The storage service's fields of a bucket's settings. */
+function bucketBody(settings: BucketSettings) {
+  return {
+    public: settings.public,
+    file_size_limit: settings.fileSizeLimit,
+    allowed_mime_types: settings.allowedMimeTypes,
+  };
+}
+
 /** What a request sends: JSON, or file contents as they are. */
 type Payload = { readonly json: unknown } | { readonly file: Blob };
 
-/** Creates a client for connection. fetchFunction is replaced in tests. */
-export function createApiClient(
-  connection: Connection,
-  fetchFunction: typeof fetch = fetch,
-): ApiClient {
-  const baseURL = connection.url.replace(/\/+$/, '');
+/** Creates a client that sends its requests through transport. */
+export function createApiClient(transport: Transport): ApiClient {
+  const baseURL = transport.baseURL.replace(/\/+$/, '');
+  const fetchFunction = transport.fetch ?? fetch;
 
   /** Sends a request and returns the response when it succeeded; throws an ApiError otherwise. */
-  async function send(method: string, path: string, payload?: Payload): Promise<Response> {
-    const headers: Record<string, string> = {
-      apikey: connection.serviceKey,
-      // The gateway treats a bearer equal to the API key as "not signed in", so the call stays
-      // service_role instead of becoming a user's.
-      Authorization: `Bearer ${connection.serviceKey}`,
-    };
+  async function send(
+    method: string,
+    path: string,
+    payload?: Payload,
+    signal?: AbortSignal,
+  ): Promise<Response> {
+    const headers: Record<string, string> = { ...transport.headers() };
     let body: string | Blob | null = null;
     if (payload !== undefined && 'json' in payload) {
       headers['Content-Type'] = 'application/json';
@@ -129,8 +154,17 @@ export function createApiClient(
 
     let response: Response;
     try {
-      response = await fetchFunction(`${baseURL}${path}`, { method, headers, body });
+      response = await fetchFunction(`${baseURL}${path}`, {
+        method,
+        headers,
+        body,
+        ...(transport.credentials === undefined ? {} : { credentials: transport.credentials }),
+        ...(signal === undefined ? {} : { signal }),
+      });
     } catch {
+      if (signal?.aborted === true) {
+        throw new ApiError(0, 'cancelled', 'Cancelled.');
+      }
       throw new ApiError(0, 'network_error', `Cannot reach ${baseURL}.`);
     }
     if (response.ok) {
@@ -156,8 +190,14 @@ export function createApiClient(
     path: string,
     schema: Schema,
     body?: unknown,
+    signal?: AbortSignal,
   ): Promise<z.infer<Schema>> {
-    const response = await send(method, path, body === undefined ? undefined : { json: body });
+    const response = await send(
+      method,
+      path,
+      body === undefined ? undefined : { json: body },
+      signal,
+    );
     return parseAnswer(response, schema);
   }
 
@@ -174,6 +214,18 @@ export function createApiClient(
     `/storage/v1/object/${encodeURIComponent(bucket)}/${encodeObjectName(name)}`;
 
   return {
+    async listSchemas() {
+      const body = await call('GET', '/meta/v1/schemas', schemasResponseSchema);
+      return body.schemas;
+    },
+    async listPolicies(schema) {
+      const body = await call(
+        'GET',
+        `/meta/v1/schemas/${encodeURIComponent(schema)}/policies`,
+        policiesResponseSchema,
+      );
+      return body.policies;
+    },
     async listTables(schema) {
       const body = await call(
         'GET',
@@ -182,8 +234,14 @@ export function createApiClient(
       );
       return body.tables;
     },
-    async runQuery(script) {
-      const body = await call('POST', '/meta/v1/query', queryResponseSchema, { query: script });
+    async runQuery(script, signal) {
+      const body = await call(
+        'POST',
+        '/meta/v1/query',
+        queryResponseSchema,
+        { query: script },
+        signal,
+      );
       return body.results;
     },
     readRows(table, page) {
@@ -224,8 +282,16 @@ export function createApiClient(
     listBuckets() {
       return call('GET', '/storage/v1/bucket', z.array(bucketSchema));
     },
-    createBucket(id, isPublic) {
-      return call('POST', '/storage/v1/bucket', bucketSchema, { id, public: isPublic });
+    createBucket(id, settings) {
+      return call('POST', '/storage/v1/bucket', bucketSchema, { id, ...bucketBody(settings) });
+    },
+    updateBucket(id, settings) {
+      return call(
+        'PUT',
+        `/storage/v1/bucket/${encodeURIComponent(id)}`,
+        bucketSchema,
+        bucketBody(settings),
+      );
     },
     async deleteBucket(id) {
       await send('DELETE', `/storage/v1/bucket/${encodeURIComponent(id)}`);
