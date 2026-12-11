@@ -8,9 +8,9 @@ on:
   push:
     tags: ['v*.*.*']
 
+# Each job asks for the package write access it needs, so no other job inherits it.
 permissions:
   contents: read
-  packages: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -20,6 +20,9 @@ jobs:
   image:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -52,6 +55,9 @@ jobs:
   package:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -64,9 +70,12 @@ jobs:
           node-version: 24
           registry-url: https://npm.pkg.github.com
           scope: '@baseveo'
+          # A release builds from a clean install: a restored cache could carry poisoned files.
+          package-manager-cache: false
       - run: pnpm install --frozen-lockfile
       - run: pnpm build:package
-      - name: Publish at the tag's version
+      # GitHub Packages offers no trusted publishing: it authenticates with the job's own token.
+      - name: Publish at the tag's version # zizmor: ignore[use-trusted-publishing]
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ github.ref_name }}
