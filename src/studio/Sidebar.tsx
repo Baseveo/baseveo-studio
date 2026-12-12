@@ -11,7 +11,7 @@ export interface HostLink {
   readonly current?: boolean;
 }
 
-/** The screens Studio owns, grouped as in the design of decision 0032. */
+/** The screens Studio owns, grouped by domain. */
 const sections = [
   {
     label: 'Database',

@@ -37,7 +37,7 @@
     "vite": "^8.4.1",
     "vitest": "^5.1.2"
   },
-  "description": "Baseveo Studio's project screens, for a host to mount (decision 0032)",
+  "description": "Baseveo Studio's project screens, for a host to mount",
   "publishConfig": {
     "registry": "https://npm.pkg.github.com"
   },

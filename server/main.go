@@ -1,4 +1,4 @@
-// Command server serves Studio in the published image (decision 0033): the built files (vite
+// Command server serves Studio in the published image: the built files (vite
 // build), and under /api/ the gateway routes Studio uses, called with the service_role key it
 // holds. The key never reaches the browser. The server adds no sign-in of its own: locally it
 // is only published on the loopback, on a server it sits behind the proxy's basic

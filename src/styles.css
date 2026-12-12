@@ -1,5 +1,5 @@
 /*
- * Studio's look, from the design of decision 0032: an ink sidebar, light content, the website's
+ * Studio's look, the website's: an ink sidebar, light content, the website's
  * fonts and mint accent. Every rule is scoped to .baseveo-studio, so that the stylesheet changes
  * nothing else on the page of a host that mounts Studio. The fonts are loaded by fonts.css, which
  * the image imports and a host may import too.

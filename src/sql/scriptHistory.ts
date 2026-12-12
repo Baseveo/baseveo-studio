@@ -1,6 +1,6 @@
 /**
- * The scripts run from the SQL editor, kept per browser in localStorage (studio #4, under the
- * rule of decision 0032): a script can hold a secret, such as a role's password, which must not
+ * The scripts run from the SQL editor, kept per browser in localStorage (studio #4, the per-browser
+ * state Studio's rules allow): a script can hold a secret, such as a role's password, which must not
  * be copied into the project's database and its backups.
  * @module
  */

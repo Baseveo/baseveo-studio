@@ -15,9 +15,9 @@ interface AppProps {
 
 /**
  * The self-hosted image: the project screens of Studio, calling the image's own server, which
- * holds the service_role key (decision 0033). Nothing to sign in to: locally Studio is only on
+ * holds the service_role key. Nothing to sign in to: locally Studio is only on
  * the loopback, on a server the proxy in front asks for the dashboard password. The cloud
- * console is the other host (decision 0032).
+ * console is the other host.
  */
 export function App({ origin = window.location.origin, fetchFunction = fetch }: AppProps) {
   const [config, setConfig] = useState<StudioConfig | null>(null);

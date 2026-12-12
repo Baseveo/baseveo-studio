@@ -1,6 +1,6 @@
 /**
- * The screens of Studio and their paths, relative to the base path the host gives (decision
- * 0032): /tables/public/todos in the image, /project/<id>/tables/public/todos in the cloud.
+ * The screens of Studio and their paths, relative to the base path the host gives:
+ * /tables/public/todos in the image, /project/<id>/tables/public/todos in the cloud.
  * @module
  */
 

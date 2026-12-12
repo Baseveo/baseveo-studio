@@ -11,7 +11,7 @@ import (
 )
 
 // contentSecurityPolicy lets the page load only its own files and call only its own server,
-// which forwards to the gateway (decision 0033).
+// which forwards to the gateway.
 const contentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self'; " +
 	"img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; " +
 	"form-action 'none'; frame-ancestors 'none'"

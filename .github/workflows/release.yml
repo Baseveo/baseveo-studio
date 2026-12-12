@@ -1,6 +1,6 @@
 # Runs when a version tag (v1.2.3, v1.2.3-rc.1) is pushed, with the same tag as the services:
 # builds the Studio image for amd64 and arm64 and pushes it to ghcr.io, and publishes the
-# @baseveo/studio package that the cloud console mounts (decision 0032). A final version also
+# @baseveo/studio package that the cloud console mounts. A final version also
 # moves latest.
 name: release
 

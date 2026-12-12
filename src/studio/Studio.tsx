@@ -13,7 +13,7 @@ import { TablesPage } from '../tables/TablesPage';
 import { UsersPage } from '../users/UsersPage';
 import { Sidebar, type HostLink } from './Sidebar';
 
-/** What a host gives Studio to show one project (decision 0032). */
+/** What a host gives Studio to show one project. */
 export interface StudioProps {
   /** How requests reach the project, with their credentials. */
   readonly transport: Transport;

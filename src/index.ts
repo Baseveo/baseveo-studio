@@ -1,6 +1,6 @@
 /**
- * The @baseveo/studio package: the project screens of Studio, for a host to mount (decision
- * 0032). The self-hosted image is one host (src/app); the cloud console is the other. Import
+ * The @baseveo/studio package: the project screens of Studio, for a host to mount.
+ * The self-hosted image is one host (src/app); the cloud console is the other. Import
  * "@baseveo/studio/styles.css" once next to the component.
  * @module
  */

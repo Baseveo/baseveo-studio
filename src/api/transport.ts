@@ -1,7 +1,7 @@
 /**
- * How Studio's requests reach a project: given by the host that mounts Studio (decision 0032).
- * In both, the service_role key stays on a server: the image's own server adds it (decision
- * 0033), the cloud API adds it behind the console's session.
+ * How Studio's requests reach a project: given by the host that mounts Studio.
+ * In both, the service_role key stays on a server: the image's own server adds
+ * it, the cloud API adds it behind the console's session.
  * @module
  */
 
@@ -19,7 +19,7 @@ export interface Transport {
 
 /**
  * The transport of the self-hosted image: its own server, under /api/, which forwards to the
- * gateway with the key (decision 0033). The browser sends no credentials of its own.
+ * gateway with the key. The browser sends no credentials of its own.
  */
 export function sameOriginTransport(
   origin: string,

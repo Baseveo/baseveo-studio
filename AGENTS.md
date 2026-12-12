@@ -1,8 +1,8 @@
 # baseveo-studio
 
-Baseveo's React (Vite) dashboard: table editor, SQL editor, users, access policies and files. It goes through the gateway, never directly to the services: `/meta/v1` for the catalog and SQL, `/rest/v1` for rows, `/auth/v1/admin` for accounts, `/storage/v1` for files, always as `service_role`, through the server of its host, which holds the key (decision 0033): the image's own server in `server/`, the cloud API in the console.
+Baseveo's React (Vite) dashboard: table editor, SQL editor, users, access policies and files. It goes through the gateway, never directly to the services: `/meta/v1` for the catalog and SQL, `/rest/v1` for rows, `/auth/v1/admin` for accounts, `/storage/v1` for files, always as `service_role`, through the server of its host, which holds the key: the image's own server in `server/`, the cloud API in the console.
 
-Its project screens are also those of the cloud console (decision 0032 in `baseveo-docs`): this repository publishes them as the `@baseveo/studio` package, which a host mounts with a transport (base URL and credentials), a location (path and navigation) and its own top bar and sidebar links. The image is the self-hosted host; the cloud console, in the private `baseveo-cloud`, is the other. Nothing cloud-only goes here.
+Its project screens are also those of the cloud console: this repository publishes them as the `@baseveo/studio` package, which a host mounts with a transport (base URL and credentials), a location (path and navigation) and its own top bar and sidebar links. The image is the self-hosted host; the cloud console, in the private `baseveo-cloud`, is the other. Nothing cloud-only goes here.
 
 ## Commands
 

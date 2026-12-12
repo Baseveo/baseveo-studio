@@ -1,5 +1,5 @@
 /**
- * Studio's settings, which the image's server gives at /api/config (decision 0033).
+ * Studio's settings, which the image's server gives at /api/config.
  * @module
  */
 import { z } from 'zod';

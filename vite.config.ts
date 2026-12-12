@@ -4,7 +4,7 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig(({ mode }) => {
   // In development, /api/ goes to the Studio of a stack started by baseveo start, whose server
-  // adds the service_role key (decision 0033); STUDIO_DEV_API points elsewhere.
+  // adds the service_role key; STUDIO_DEV_API points elsewhere.
   const developmentAPI = loadEnv(mode, '.', 'STUDIO_').STUDIO_DEV_API ?? 'http://127.0.0.1:54402';
   return {
     plugins: [react()],

@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-// forwardedPrefixes are the gateway routes Studio calls (decision 0033): the proxy forwards
+// forwardedPrefixes are the gateway routes Studio calls: the proxy forwards
 // nothing else, so the key it adds opens no route Studio does not need.
 var forwardedPrefixes = []string{"/meta/v1/", "/rest/v1/", "/auth/v1/admin/", "/storage/v1/"}
 

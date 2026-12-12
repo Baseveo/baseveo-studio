@@ -2,11 +2,11 @@
 
 Baseveo's web dashboard. Today: table editor (list, add, edit, delete rows), SQL editor (cancel, history), schema view (tables, primary keys and the references between them), users (search, create, delete), access policies (row level security per table, policies created from templates, edited or deleted, with the SQL shown before it runs and copied for a migration) and files (buckets with their visibility, size limit and allowed types; upload, download, delete). Coming: logs.
 
-The same screens will be those of the Baseveo Cloud console (decision 0032 in `baseveo-docs`): this repository also publishes them as the `@baseveo/studio` package, which the console mounts. Self-hosters use the image below.
+The same screens will be those of the Baseveo Cloud console: this repository also publishes them as the `@baseveo/studio` package, which the console mounts. Self-hosters use the image below.
 
 ## Running
 
-Studio is reached as Supabase Studio is (decision 0033): its image serves the pages and, under `/api/`, forwards Studio's calls to the gateway with the `service_role` key it holds, so the key never reaches the browser. It asks for no password itself.
+Studio is reached as Supabase Studio is: its image serves the pages and, under `/api/`, forwards Studio's calls to the gateway with the `service_role` key it holds, so the key never reaches the browser. It asks for no password itself.
 
 - **Locally**, `baseveo start` runs it next to the stack, on http://127.0.0.1:54402 (the API's port + 2), and it opens without signing in.
 - **Self-hosted**, the stack of `baseveo-infra` runs it behind Caddy, at the root of `BASEVEO_DOMAIN`, after the dashboard password.
@@ -61,7 +61,7 @@ It is published with each version on the organization's GitHub Packages npm regi
 
 ## Versions
 
-Studio is released with Baseveo: the same `vX.Y.Z` tag as the services, tested with the services of that version. Run the Studio of your stack's version. It only calls `/v1` routes, which stay compatible within a major version (decision 0028 in `baseveo-docs`), so within 1.x it also works with a newer stack; with an older stack, a page that needs a route the stack does not have yet shows the gateway's error.
+Studio is released with Baseveo: the same `vX.Y.Z` tag as the services, tested with the services of that version. Run the Studio of your stack's version. It only calls `/v1` routes, which stay compatible within a major version, so within 1.x it also works with a newer stack; with an older stack, a page that needs a route the stack does not have yet shows the gateway's error.
 
 ## Things to know
 
