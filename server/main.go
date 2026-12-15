@@ -66,6 +66,11 @@ func readAPISettings(lookup func(string) string) (apiSettings, error) {
 	if rawURL == "" || serviceKey == "" {
 		return apiSettings{}, errors.New("set STUDIO_API_URL (the gateway, such as http://gateway:8000) and SERVICE_ROLE_KEY")
 	}
+	// The example values of compose/.env.example contain change-me: they are public, so a
+	// dashboard started with one would hand full control of the database to anyone.
+	if strings.Contains(strings.ToLower(serviceKey), "change-me") {
+		return apiSettings{}, errors.New("SERVICE_ROLE_KEY is an example value: set the key the gateway uses")
+	}
 	target, err := parseAPIURL(rawURL)
 	if err != nil {
 		return apiSettings{}, err

@@ -13,13 +13,13 @@ Studio is reached as Supabase Studio is: its image serves the pages and, under `
 
 Each Baseveo version publishes the image, `ghcr.io/baseveo/baseveo-studio:vX.Y.Z`, next to the services' images. Its settings:
 
-| Variable               | Role                                                                                                             |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `STUDIO_API_URL`       | the gateway, as Studio's server reaches it, such as `http://gateway:8000`; required                              |
-| `SERVICE_ROLE_KEY`     | the key Studio's server calls the gateway with; required                                                         |
-| `STUDIO_SCHEMA`        | the schema the API exposes, which Studio edits; `public` by default                                              |
-| `STUDIO_ALLOWED_HOSTS` | host names Studio is opened at, comma separated; `127.0.0.1,localhost,::1` by default, the domain behind a proxy |
-| `PORT`                 | `8080` by default                                                                                                |
+| Variable               | Role                                                                                                                  |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `STUDIO_API_URL`       | the gateway, as Studio's server reaches it, such as `http://gateway:8000`; required                                   |
+| `SERVICE_ROLE_KEY`     | the key Studio's server calls the gateway with; required, and refused when it contains `change-me` (an example value) |
+| `STUDIO_SCHEMA`        | the schema the API exposes, which Studio edits; `public` by default                                                   |
+| `STUDIO_ALLOWED_HOSTS` | host names Studio is opened at, comma separated; `127.0.0.1,localhost,::1` by default, the domain behind a proxy      |
+| `PORT`                 | `8080` by default                                                                                                     |
 
 The server only forwards the routes Studio uses (`/meta/v1`, `/rest/v1`, `/auth/v1/admin`, `/storage/v1`), and refuses a request sent by another site's page or at another host name: otherwise a web page could use the key through the visitor's browser. Never publish the image anywhere but the loopback without a password in front of it: whoever reaches it has full control of the database. `GET /healthz` answers its version.
 
