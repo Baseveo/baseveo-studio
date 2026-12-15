@@ -155,6 +155,7 @@ func TestRequiresTheGatewayAndTheKey(t *testing.T) {
 		"no gateway":     {"SERVICE_ROLE_KEY": "key"},
 		"relative URL":   {"STUDIO_API_URL": "gateway:8000", "SERVICE_ROLE_KEY": "key"},
 		"another scheme": {"STUDIO_API_URL": "ftp://gateway", "SERVICE_ROLE_KEY": "key"},
+		"example key":    {"STUDIO_API_URL": "http://gateway:8000", "SERVICE_ROLE_KEY": "Change-Me-to-a-secret-key-of-at-least-32-bytes"},
 	}
 	for name, variables := range cases {
 		t.Run(name, func(t *testing.T) {
