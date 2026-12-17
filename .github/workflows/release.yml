@@ -1,8 +1,4 @@
-# Runs when a version tag (v1.2.3, v1.2.3-rc.1) is pushed, with the same tag as the services:
-# builds the Studio image for amd64 and arm64 and pushes it to ghcr.io, and publishes the
-# @baseveo/studio package that the cloud console mounts. A final version also
-# moves latest. Once both are published, publishes the GitHub release with notes built from
-# the commits since the previous version.
+# Build pre-releases and promote the qualified image index for stable tags.
 name: release
 
 on:
@@ -18,7 +14,30 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  authorize:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      approval: ${{ steps.qualification.outputs.approval }}
+      candidate: ${{ steps.qualification.outputs.candidate }}
+    steps:
+      - name: Verify signed release qualification
+        id: qualification
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.BASEVEO_QUALIFICATION_READ_TOKEN || github.token }}
+          BASEVEO_QUALIFICATION_KEY: ${{ vars.BASEVEO_QUALIFICATION_KEY }}
+          BASEVEO_REVIEW_KEY: ${{ vars.BASEVEO_REVIEW_KEY }}
+          VERSION: ${{ github.ref_name }}
+        run: |
+          verifier=$(mktemp)
+          gh api repos/Baseveo/.github/git/blobs/9534c2ad0fb19b96e2c3581e3cb34c32bff18007 --jq .content | base64 --decode > "$verifier"
+          echo "e0f33817921293747f5e13f0144b51bbf57ca041d688ba38162d4f82f4780101  $verifier" | sha256sum --check --status
+          python3 -I "$verifier" -- platform "$VERSION"
+
   image:
+    needs: authorize
+    environment: release
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -41,7 +60,36 @@ jobs:
           # The raw tag keeps its v, like the services: ghcr.io/baseveo/baseveo-studio:v1.2.3.
           tags: type=semver,pattern={{raw}}
           labels: org.opencontainers.image.licenses=Apache-2.0
+      - name: Verify signed release qualification
+        id: qualification
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.BASEVEO_QUALIFICATION_READ_TOKEN || github.token }}
+          BASEVEO_QUALIFICATION_KEY: ${{ vars.BASEVEO_QUALIFICATION_KEY }}
+          BASEVEO_REVIEW_KEY: ${{ vars.BASEVEO_REVIEW_KEY }}
+          VERSION: ${{ github.ref_name }}
+          APPROVAL: ${{ needs.authorize.outputs.approval }}
+        run: |
+          verifier=$(mktemp)
+          gh api repos/Baseveo/.github/git/blobs/9534c2ad0fb19b96e2c3581e3cb34c32bff18007 --jq .content | base64 --decode > "$verifier"
+          echo "e0f33817921293747f5e13f0144b51bbf57ca041d688ba38162d4f82f4780101  $verifier" | sha256sum --check --status
+          python3 -I "$verifier" --expected "$APPROVAL" -- platform "$VERSION"
+      - name: Promote the qualified multi-platform index
+        if: ${{ !contains(github.ref_name, '-') }}
+        env:
+          DIGEST: ${{ steps.qualification.outputs.digest }}
+          VERSION: ${{ github.ref_name }}
+          IMAGE: ghcr.io/baseveo/baseveo-studio
+        shell: bash
+        run: |
+          source="$IMAGE@sha256:$DIGEST"
+          docker buildx imagetools inspect "$source" --raw |
+            jq -e '[.manifests[].platform | select(.os=="linux") | .architecture] | contains(["amd64","arm64"])'
+          tags=(-t "$IMAGE:$VERSION")
+          if [[ "$VERSION" != *-* ]]; then tags+=(-t "$IMAGE:latest"); fi
+          docker buildx imagetools create "${tags[@]}" "$source"
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        if: contains(github.ref_name, '-')
         with:
           context: .
           platforms: linux/amd64,linux/arm64
@@ -54,6 +102,8 @@ jobs:
   # The project screens as a package, on the organization's GitHub Packages registry, which the
   # private baseveo-cloud repository can read; at the tag's version, without its v.
   package:
+    needs: authorize
+    environment: release
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -75,22 +125,42 @@ jobs:
           package-manager-cache: false
       - run: pnpm install --frozen-lockfile
       - run: pnpm build:package
+      - name: Prepare the Studio archive
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          npm version --ignore-scripts --no-git-tag-version "${TAG#v}"
+          npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP"
+      - name: Verify signed release qualification
+        id: qualification
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.BASEVEO_QUALIFICATION_READ_TOKEN || github.token }}
+          BASEVEO_QUALIFICATION_KEY: ${{ vars.BASEVEO_QUALIFICATION_KEY }}
+          BASEVEO_REVIEW_KEY: ${{ vars.BASEVEO_REVIEW_KEY }}
+          VERSION: ${{ github.ref_name }}
+          APPROVAL: ${{ needs.authorize.outputs.approval }}
+        run: |
+          verifier=$(mktemp)
+          gh api repos/Baseveo/.github/git/blobs/9534c2ad0fb19b96e2c3581e3cb34c32bff18007 --jq .content | base64 --decode > "$verifier"
+          echo "e0f33817921293747f5e13f0144b51bbf57ca041d688ba38162d4f82f4780101  $verifier" | sha256sum --check --status
+          python3 -I "$verifier" --expected "$APPROVAL" --files "$RUNNER_TEMP/baseveo-studio-${VERSION#v}.tgz" -- platform "$VERSION"
       # GitHub Packages offers no trusted publishing: it authenticates with the job's own token.
       - name: Publish at the tag's version # zizmor: ignore[use-trusted-publishing]
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ github.ref_name }}
         run: |
-          npm version --no-git-tag-version "${TAG#v}"
           case "$TAG" in
             *-*) channel=next ;;
             *) channel=latest ;;
           esac
-          pnpm publish --no-git-checks --tag "$channel"
+          npm publish "$RUNNER_TEMP/baseveo-studio-${TAG#v}.tgz" --ignore-scripts --registry=https://npm.pkg.github.com --tag "$channel"
 
   # Published once the image and the package are, so that a release never names a missing one.
   notes:
-    needs: [image, package]
+    environment: release
+    needs: [authorize, image, package]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -101,6 +171,20 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Verify signed release qualification
+        id: qualification
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.BASEVEO_QUALIFICATION_READ_TOKEN || github.token }}
+          BASEVEO_QUALIFICATION_KEY: ${{ vars.BASEVEO_QUALIFICATION_KEY }}
+          BASEVEO_REVIEW_KEY: ${{ vars.BASEVEO_REVIEW_KEY }}
+          VERSION: ${{ github.ref_name }}
+          APPROVAL: ${{ needs.authorize.outputs.approval }}
+        run: |
+          verifier=$(mktemp)
+          gh api repos/Baseveo/.github/git/blobs/9534c2ad0fb19b96e2c3581e3cb34c32bff18007 --jq .content | base64 --decode > "$verifier"
+          echo "e0f33817921293747f5e13f0144b51bbf57ca041d688ba38162d4f82f4780101  $verifier" | sha256sum --check --status
+          python3 -I "$verifier" --expected "$APPROVAL" -- platform "$VERSION"
       - uses: Baseveo/.github/actions/release-notes@66a8799f754b8c34312f24813d2266fda6dfb953 # main, 2026-12-14
         with:
           token: ${{ github.token }}
