@@ -66,10 +66,15 @@ Studio is released with Baseveo: the same `vX.Y.Z` tag as the services, tested w
 ## Things to know
 
 - Rows go through `/rest/v1` with the `service_role` key: RLS filters nothing. Only tables with a primary key can be edited; views and tables without a key are read-only.
+- `numeric` and `bigint` values are shown, edited, filtered and used as row keys as the strings the services send, with every digit: a key beyond 2^53 edits its own row, never its neighbour, and an amount such as `19.90` keeps its zero. Rows are sorted by Postgres, on the column's own type.
 - Fields are sent as text and converted by Postgres to the column's type; an empty field when adding keeps the default value, the NULL checkbox sends `null`, and `json` and `jsonb` columns expect JSON.
 - The SQL editor goes through `/meta/v1/query`: the script runs as the database owner, without RLS, in a transaction. `Ctrl+Enter` or `Cmd+Enter` runs it. Cancel closes the request, which makes Postgres stop the script and roll back what it had not committed. The last 50 scripts run are kept in the browser's `localStorage`, one list per project, and not in the database: a script can hold a secret, such as a role's password.
 - Users go through `/auth/v1/admin/users`. A user created here signs in with the password entered; they receive no email. Deleting one closes their sessions, but their access tokens stay valid until they expire.
 - Files go through `/storage/v1` with the `service_role` key, and therefore without the policies of `storage.objects`. An upload never replaces a file with the same name; a bucket can only be deleted once empty. A bucket's largest file (empty for the storage service's own `MAX_FILE_SIZE`) and allowed types (`image/*, application/pdf`, empty for any) are set at creation or with Edit settings; making a bucket public asks for a confirmation, since anyone can then read every file of it.
+
+## Upgrading
+
+- **Exact numbers** (Baseveo/baseveo-docs#91): from this version, the rest service, Realtime and the meta service send `numeric` and `bigint` values as strings. Studio shows them unchanged, so nothing changes on screen except that large keys and amounts keep every digit. A Studio from before this version, run against a newer stack, keeps working, since it treats row values as text; run the Studio of your stack's version all the same, as the Versions section says.
 
 ## Checking
 
