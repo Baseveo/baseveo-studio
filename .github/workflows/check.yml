@@ -72,6 +72,13 @@ jobs:
           done
           curl -sf http://127.0.0.1:8080/ | grep -q '<title>Baseveo Studio</title>'
           curl -sf http://127.0.0.1:8080/api/config | grep -q '"schema":"public"'
+      - name: Check that the licenses are in the image
+        run: |
+          docker cp studio:/licenses "$RUNNER_TEMP/licenses"
+          cd "$RUNNER_TEMP/licenses"
+          test -s LICENSE && test -s go/LICENSE
+          grep -q '^## react ' npm-packages.md
+          test "$(ls fonts | wc -l)" -eq 3
       # Clean up the test container even if the integration suite fails.
       - name: Remove the Studio container
         if: ${{ always() }}
