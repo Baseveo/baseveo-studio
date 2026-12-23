@@ -23,7 +23,7 @@ Each Baseveo version publishes the image, `ghcr.io/baseveo/baseveo-studio:vX.Y.Z
 
 The server only forwards the routes Studio uses (`/meta/v1`, `/rest/v1`, `/auth/v1/admin`, `/storage/v1`), and refuses a request sent by another site's page or at another host name: otherwise a web page could use the key through the visitor's browser. Never publish the image anywhere but the loopback without a password in front of it: whoever reaches it has full control of the database. `GET /healthz` answers its version.
 
-As long as the repositories are private, so is the image: `docker login ghcr.io` with a GitHub token that has `read:packages`.
+The image is public: no registry login is needed.
 
 To develop Studio, start a stack with `baseveo start`, then:
 
@@ -74,7 +74,7 @@ Studio is released with Baseveo: the same `vX.Y.Z` tag as the services, tested w
 
 ## Upgrading
 
-- **Exact numbers** (Baseveo/baseveo-docs#91): from this version, the rest service, Realtime and the meta service send `numeric` and `bigint` values as strings. Studio shows them unchanged, so nothing changes on screen except that large keys and amounts keep every digit. A Studio from before this version, run against a newer stack, keeps working, since it treats row values as text; run the Studio of your stack's version all the same, as the Versions section says.
+- **Exact numbers**: from this version, the rest service, Realtime and the meta service send `numeric` and `bigint` values as strings. Studio shows them unchanged, so nothing changes on screen except that large keys and amounts keep every digit. A Studio from before this version, run against a newer stack, keeps working, since it treats row values as text; run the Studio of your stack's version all the same, as the Versions section says.
 
 ## Checking
 
