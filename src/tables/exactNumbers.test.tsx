@@ -7,9 +7,9 @@ import { fakeFetch } from '../test-support/fakeFetch';
 import { column } from '../test-support/tables';
 import { TableView } from './TableView';
 
-// The rest service sends numeric and bigint values as strings holding every digit
-// (Baseveo/baseveo-docs#91). 2^53 + 1 and 2^53 are the same JavaScript number, so a key that
-// went through Number would edit or delete the neighbouring row.
+// The rest service sends numeric and bigint values as strings holding every digit.
+// 2^53 + 1 and 2^53 are the same JavaScript number, so a key that went through Number would
+// edit or delete the neighbouring row.
 const paymentsTable: Table = {
   name: 'payments',
   kind: 'table',
