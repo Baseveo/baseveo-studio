@@ -9,6 +9,8 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react()],
     build: {
+      // Licenses of the bundled packages, which the published image must carry.
+      license: { fileName: 'licenses.md' },
       // Fonts stay files: inlined as data: URLs, the image's Content Security Policy
       // (font-src falls back to 'self') would block them.
       assetsInlineLimit: (file: string) => (/\.woff2?$/.test(file) ? false : undefined),
