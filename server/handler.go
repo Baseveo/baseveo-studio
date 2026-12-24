@@ -22,20 +22,27 @@ type health struct {
 	Version string `json:"version"`
 }
 
-// newHandler serves the files of files, the version at /healthz, api under /api/, and
+func report(state health) http.Handler {
+	return http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		writer.Header().Set("Content-Type", "application/json")
+		writer.Header().Set("Cache-Control", "no-store")
+		if err := json.NewEncoder(writer).Encode(state); err != nil {
+			slog.Warn("health response not written", "error", err)
+		}
+	})
+}
+
+// newHandler serves the files of files, the version at /healthz and /readyz, api under /api/, and
 // index.html at the root and at every screen address (/tables/public/todos), where Studio reads
 // its route from the URL. Folders are never listed, and a missing file (a name with an
 // extension, or under assets/) is a 404 rather than the page.
 func newHandler(files fs.FS, version string, api http.Handler) http.Handler {
 	router := http.NewServeMux()
 	router.Handle("/api/", api)
-	router.HandleFunc("GET /healthz", func(writer http.ResponseWriter, _ *http.Request) {
-		writer.Header().Set("Content-Type", "application/json")
-		writer.Header().Set("Cache-Control", "no-store")
-		if err := json.NewEncoder(writer).Encode(health{Service: "studio", Status: "ok", Version: version}); err != nil {
-			slog.Warn("health response not written", "error", err)
-		}
-	})
+	router.Handle("GET /healthz", report(health{Service: "studio", Status: "ok", Version: version}))
+	// Studio is ready as soon as it listens: its pages need nothing else, and they show what the
+	// gateway answers when a service is down.
+	router.Handle("GET /readyz", report(health{Service: "studio", Status: "ready", Version: version}))
 	// "/" rather than "GET /": a method on one pattern and not on the other would make the two
 	// conflict for ServeMux.
 	router.HandleFunc("/", func(writer http.ResponseWriter, request *http.Request) {

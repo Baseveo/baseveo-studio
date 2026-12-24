@@ -21,7 +21,7 @@ Each Baseveo version publishes the image, `ghcr.io/baseveo/baseveo-studio:vX.Y.Z
 | `STUDIO_ALLOWED_HOSTS` | host names Studio is opened at, comma separated; `127.0.0.1,localhost,::1` by default, the domain behind a proxy      |
 | `PORT`                 | `8080` by default                                                                                                     |
 
-The server only forwards the routes Studio uses (`/meta/v1`, `/rest/v1`, `/auth/v1/admin`, `/storage/v1`), and refuses a request sent by another site's page or at another host name: otherwise a web page could use the key through the visitor's browser. Never publish the image anywhere but the loopback without a password in front of it: whoever reaches it has full control of the database. `GET /healthz` answers its version.
+The server only forwards the routes Studio uses (`/meta/v1`, `/rest/v1`, `/auth/v1/admin`, `/storage/v1`), and refuses a request sent by another site's page or at another host name: otherwise a web page could use the key through the visitor's browser. Never publish the image anywhere but the loopback without a password in front of it: whoever reaches it has full control of the database. `GET /healthz` answers its version, and `GET /readyz` that it is ready, as soon as it listens. In the image, `/studio-server healthcheck` asks for the latter and exits with 1 when the server is not ready.
 
 The image is public: no registry login is needed.
 
