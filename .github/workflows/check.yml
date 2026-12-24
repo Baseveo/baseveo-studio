@@ -71,6 +71,7 @@ jobs:
             sleep 1
           done
           curl -sf http://127.0.0.1:8080/ | grep -q '<title>Baseveo Studio</title>'
+          docker exec studio /studio-server healthcheck
           curl -sf http://127.0.0.1:8080/api/config | grep -q '"schema":"public"'
       - name: Check that the licenses are in the image
         run: |

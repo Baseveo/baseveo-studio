@@ -8,7 +8,9 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -17,12 +19,21 @@ import (
 	"time"
 )
 
-// version is set at build time with -ldflags "-X main.version=v1.2.3", reported by /healthz.
+// version is set at build time with -ldflags "-X main.version=v1.2.3", reported by /healthz and /readyz.
 var version = "dev"
 
 func main() {
 	root := environment("STUDIO_ROOT", "/studio")
 	port := environment("PORT", "8080")
+	// "studio-server healthcheck" tells whether the server running in the same container is
+	// ready: the image holds no other program to ask it.
+	if len(os.Args) == 2 && os.Args[1] == "healthcheck" {
+		if err := probe(context.Background(), port); err != nil {
+			slog.Error("healthcheck", "error", err)
+			os.Exit(1)
+		}
+		return
+	}
 	if _, err := os.Stat(root + "/index.html"); err != nil {
 		slog.Error("no index.html in STUDIO_ROOT", "root", root, "error", err)
 		os.Exit(1)
@@ -58,6 +69,26 @@ func main() {
 		slog.Error("server stopped", "error", err)
 		os.Exit(1)
 	}
+}
+
+// probe asks the server listening on port of this machine whether it is ready, within 3 seconds
+// as the services do (baseveo-go/readiness).
+func probe(ctx context.Context, port string) error {
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+net.JoinHostPort("127.0.0.1", port)+"/readyz", nil)
+	if err != nil {
+		return fmt.Errorf("create readiness request: %w", err)
+	}
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		return fmt.Errorf("ask for readiness: %w", err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		return fmt.Errorf("not ready: status %d", response.StatusCode)
+	}
+	return nil
 }
 
 // readAPISettings reads the proxy's settings; STUDIO_API_URL and SERVICE_ROLE_KEY are required.

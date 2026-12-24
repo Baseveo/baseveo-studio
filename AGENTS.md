@@ -28,7 +28,7 @@ Its project screens are also those of the cloud console: this repository publish
 - `src/policies`: row level security and policies of the exposed schema; `policySql.ts` writes the statements, which run through `/meta/v1/query` in one transaction
 - `src/files`: buckets, a bucket's files, upload, download and deletion
 - `src/test-support`: fake `fetch`, the test API client and test tables
-- `server/`: Go server of the published image (`Dockerfile`): serves `dist/` with security headers and `/healthz`, and `index.html` at every screen address; standard library only, so it needs no `vendor/`
+- `server/`: Go server of the published image (`Dockerfile`): serves `dist/` with security headers, `/healthz` and `/readyz`, and `index.html` at every screen address; standard library only, so it needs no `vendor/`
 
 ## Rules not to break
 
