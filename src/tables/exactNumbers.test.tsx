@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import type { Table } from '../api/schemas';
 import { SqlEditor } from '../sql/SqlEditor';
 import { testClient } from '../test-support/client';
+import { typeScript } from '../test-support/editor';
 import { fakeFetch } from '../test-support/fakeFetch';
 import { OpenTable } from '../test-support/OpenTable';
 import { column } from '../test-support/tables';
@@ -148,14 +149,13 @@ describe('exact numbers in Studio', () => {
     render(
       <SqlEditor
         client={testClient(fake.fetch)}
-        historyKey="history"
+        schema="public"
+        project="p"
         storage={localStorage}
         now={() => new Date('2026-12-18T10:00:00Z')}
       />,
     );
-    fireEvent.change(screen.getByLabelText('SQL script'), {
-      target: { value: 'SELECT -9223372036854775808::int8, 9223372036854775807::int8, 19.90' },
-    });
+    typeScript('SELECT -9223372036854775808::int8, 9223372036854775807::int8, 19.90');
     fireEvent.click(screen.getByRole('button', { name: /Run/ }));
 
     await screen.findByText('SELECT 1');
