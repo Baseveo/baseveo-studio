@@ -27,6 +27,7 @@ import {
   type User,
   type UsersPage,
 } from './schemas';
+import { createFunctionsApi, type FunctionsApi } from './functions';
 import type { Transport } from './transport';
 
 /** An error answered by the gateway or a service, or a body Studio could not understand. */
@@ -37,12 +38,14 @@ export class ApiError extends Error {
   readonly hint: string | undefined;
   /** 1-based character of the SQL script where Postgres found the error. */
   readonly position: number | undefined;
+  /** The precise case, such as `function_does_not_start`. */
+  readonly reason: string | undefined;
 
   constructor(
     status: number,
     code: string,
     message: string,
-    details: { detail?: string; hint?: string; position?: number } = {},
+    details: { detail?: string; hint?: string; position?: number; reason?: string } = {},
   ) {
     super(message);
     this.name = 'ApiError';
@@ -51,6 +54,7 @@ export class ApiError extends Error {
     this.detail = details.detail;
     this.hint = details.hint;
     this.position = details.position;
+    this.reason = details.reason;
   }
 }
 
@@ -106,6 +110,8 @@ export interface ApiClient {
   uploadObject(bucket: string, name: string, file: Blob): Promise<StoredObject>;
   downloadObject(bucket: string, name: string): Promise<Blob>;
   deleteObject(bucket: string, name: string): Promise<void>;
+  /** Edge functions: see functions.ts. */
+  readonly functions: FunctionsApi;
 }
 
 /** A bucket's visibility and limits, as Studio sends them. */
@@ -129,19 +135,25 @@ function bucketBody(settings: BucketSettings) {
 /** What a request sends: JSON, or file contents as they are. */
 type Payload = { readonly json: unknown } | { readonly file: Blob };
 
+/** What a request may add. */
+export interface SendOptions {
+  readonly payload?: Payload | undefined;
+  readonly signal?: AbortSignal | undefined;
+  readonly headers?: Readonly<Record<string, string>>;
+}
+
 /** Creates a client that sends its requests through transport. */
 export function createApiClient(transport: Transport): ApiClient {
   const baseURL = transport.baseURL.replace(/\/+$/, '');
   const fetchFunction = transport.fetch ?? fetch;
 
-  /** Sends a request and returns the response when it succeeded; throws an ApiError otherwise. */
-  async function send(
+  /** Sends a request and returns the response, whatever its status. */
+  async function exchange(
     method: string,
     path: string,
-    payload?: Payload,
-    signal?: AbortSignal,
+    { payload, signal, headers: added }: SendOptions = {},
   ): Promise<Response> {
-    const headers: Record<string, string> = { ...transport.headers() };
+    const headers: Record<string, string> = { ...added, ...transport.headers() };
     let body: string | Blob | null = null;
     if (payload !== undefined && 'json' in payload) {
       headers['Content-Type'] = 'application/json';
@@ -152,9 +164,8 @@ export function createApiClient(transport: Transport): ApiClient {
       body = payload.file;
     }
 
-    let response: Response;
     try {
-      response = await fetchFunction(`${baseURL}${path}`, {
+      return await fetchFunction(`${baseURL}${path}`, {
         method,
         headers,
         body,
@@ -167,6 +178,11 @@ export function createApiClient(transport: Transport): ApiClient {
       }
       throw new ApiError(0, 'network_error', `Cannot reach ${baseURL}.`);
     }
+  }
+
+  /** Sends a request and returns the response when it succeeded; throws an ApiError otherwise. */
+  async function send(method: string, path: string, options?: SendOptions): Promise<Response> {
+    const response = await exchange(method, path, options);
     if (response.ok) {
       return response;
     }
@@ -192,12 +208,10 @@ export function createApiClient(transport: Transport): ApiClient {
     body?: unknown,
     signal?: AbortSignal,
   ): Promise<z.infer<Schema>> {
-    const response = await send(
-      method,
-      path,
-      body === undefined ? undefined : { json: body },
+    const response = await send(method, path, {
+      payload: body === undefined ? undefined : { json: body },
       signal,
-    );
+    });
     return parseAnswer(response, schema);
   }
 
@@ -312,7 +326,7 @@ export function createApiClient(transport: Transport): ApiClient {
     },
     async uploadObject(bucket, name, file) {
       return parseAnswer(
-        await send('POST', objectPath(bucket, name), { file }),
+        await send('POST', objectPath(bucket, name), { payload: { file } }),
         storedObjectSchema,
       );
     },
@@ -323,11 +337,12 @@ export function createApiClient(transport: Transport): ApiClient {
     async deleteObject(bucket, name) {
       await send('DELETE', objectPath(bucket, name));
     },
+    functions: createFunctionsApi(send, exchange),
   };
 }
 
 /** Checks the JSON body of a successful response against schema. */
-async function parseAnswer<Schema extends z.ZodType>(
+export async function parseAnswer<Schema extends z.ZodType>(
   response: Response,
   schema: Schema,
 ): Promise<z.infer<Schema>> {

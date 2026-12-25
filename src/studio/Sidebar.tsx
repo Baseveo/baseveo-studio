@@ -28,6 +28,10 @@ const sections = [
       { screen: 'policies', label: 'Policies', path: '/policies' },
     ],
   },
+  {
+    label: 'Edge functions',
+    entries: [{ screen: 'functions', label: 'Functions', path: '/functions' }],
+  },
   { label: 'Storage', entries: [{ screen: 'files', label: 'Buckets', path: '/files' }] },
 ] as const satisfies readonly {
   label: string;

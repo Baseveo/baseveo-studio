@@ -16,7 +16,11 @@ import (
 
 // forwardedPrefixes are the gateway routes Studio calls: the proxy forwards
 // nothing else, so the key it adds opens no route Studio does not need.
-var forwardedPrefixes = []string{"/meta/v1/", "/rest/v1/", "/auth/v1/admin/", "/storage/v1/"}
+var forwardedPrefixes = []string{"/meta/v1/", "/rest/v1/", "/auth/v1/admin/", "/storage/v1/", functionsPrefix}
+
+// functionsPrefix holds the administration of edge functions, and the functions themselves, which
+// Studio calls to try them.
+const functionsPrefix = "/functions/v1/"
 
 // apiSettings is what the proxy needs to call the gateway in Studio's name.
 type apiSettings struct {
@@ -62,6 +66,16 @@ func newAPIHandler(settings apiSettings) http.Handler {
 			}
 			request.Out.Header.Set("Apikey", settings.serviceKey)
 			request.Out.Header.Set("Authorization", "Bearer "+settings.serviceKey)
+		},
+		ModifyResponse: func(response *http.Response) error {
+			// The code of a project wrote this answer. Studio shows it as text: opened as a page, it
+			// would run with Studio's rights.
+			if strings.HasPrefix(response.Request.URL.Path, functionsPrefix) {
+				response.Header.Set("Content-Security-Policy", "sandbox; default-src 'none'")
+				response.Header.Set("Content-Disposition", "attachment")
+				response.Header.Del("Set-Cookie")
+			}
+			return nil
 		},
 		ErrorHandler: func(writer http.ResponseWriter, request *http.Request, err error) {
 			if request.Context().Err() != nil {
