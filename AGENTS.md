@@ -23,13 +23,13 @@ Its project screens are also those of the cloud console: this repository publish
 - `src/app`: the self-hosted host, built into the image: settings read from `/api/config`, the same-origin transport, top bar, location from the browser's history
 - `src/tables`: table list, grid and its rows (`useRows.ts` drops the answers that are no longer the current request's), filters, sort and page in the address and in the rest query (`rowQuery.ts`), row form, value conversions (`rowValues.ts`), the edits that wait to be saved (`changes.ts`, `useChanges.ts`), export (`rowExport.ts`), import (`csv.ts`, `rowImport.ts`), the forms that create and change tables (`TableCreate.tsx`, `TableStructure.tsx`), whose SQL always goes through `SqlReview.tsx`
 - `src/database`: the SQL that Studio writes; `sql.ts` is the only place that quotes names, and the values of rows travel as parameters; `tableSql.ts` writes the changes of structure, where types, defaults and conditions are the user's own SQL
-- `src/sql`: SQL editor and result display
+- `src/sql`: SQL editor, loaded when it is first opened; `CodeEditor.tsx` wraps CodeMirror in a shadow root, since the image's Content Security Policy refuses the `<style>` it adds outside of one; `tokens.ts` reads a script as Postgres does, `completion.ts` completes from the catalog, `tabs.ts` and `useOpenTabs.ts` keep the tabs in the browser, `useRuns.ts` runs them, `templates.ts` holds the templates
 - `src/users`: paginated account list, search by email, creation and deletion
 - `src/schema`: schema view; `schemaLayout.ts` places the tables and draws the references with fixed sizes, without measuring the page
 - `src/policies`: row level security and policies of the exposed schema; `policySql.ts` writes the statements, which run through `/meta/v1/query` in one transaction
 - `src/files`: buckets, a bucket's files, upload, download and deletion
 - `src/functions`: edge functions, one panel per tab; `sourceFiles.ts` says which ones Studio may deploy, with the same rule as the CLI's `internal/functions/source.go`; their calls are in `src/api/functions.ts`
-- `src/test-support`: fake `fetch`, the test API client and test tables
+- `src/test-support`: fake `fetch`, the test API client, test tables, and how a test types in the SQL editor (`editor.ts`)
 - `server/`: Go server of the published image (`Dockerfile`): serves `dist/` with security headers, `/healthz` and `/readyz`, and `index.html` at every screen address; standard library only, so it needs no `vendor/`
 
 ## Rules not to break

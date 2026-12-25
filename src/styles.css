@@ -703,48 +703,43 @@
 
 /* SQL editor */
 
-.baseveo-studio .sql-editor {
+.baseveo-studio .studio-screen:has(> .sql-page) {
   display: flex;
-  flex-direction: column;
-  gap: 14px;
+  padding: 0;
 }
 
 .baseveo-studio .sql-page {
+  flex: 1;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 260px;
-  gap: 20px;
-  align-items: start;
+  grid-template-columns: 15rem minmax(0, 1fr);
 }
 
-@media (max-width: 900px) {
-  .baseveo-studio .sql-page {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.baseveo-studio .sql-page > aside {
+  padding: 20px 14px;
+  background: #f8fafb;
+  border-right: 1px solid var(--line);
 }
 
-.baseveo-studio .sql-history {
+.baseveo-studio .sql-page > aside section {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 14px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 12px;
 }
 
-.baseveo-studio .sql-history h2 {
-  font-size: 1rem;
+.baseveo-studio .sql-page > aside h2 {
+  margin: 6px 6px 0;
+  font: 600 14px var(--body);
 }
 
-.baseveo-studio .sql-history p {
-  margin: 0;
-  font-size: 13px;
+.baseveo-studio .sql-page > aside p {
+  margin: 0 6px;
+  font-size: 12px;
 }
 
-.baseveo-studio .sql-history ul {
+.baseveo-studio .sql-page > aside ul {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -752,7 +747,7 @@
   overflow-y: auto;
 }
 
-.baseveo-studio .sql-history li button {
+.baseveo-studio .sql-page > aside li > button {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -760,18 +755,136 @@
   min-height: auto;
   padding: 6px 8px;
   border-color: transparent;
+  background: none;
   text-align: left;
 }
 
-.baseveo-studio .sql-history li button:hover {
-  border-color: var(--line-strong);
+.baseveo-studio .sql-page > aside li > button:hover {
+  background: #e8f0f1;
 }
 
-.baseveo-studio .sql-history li code {
+.baseveo-studio .sql-page > aside li code {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.baseveo-studio .sql-editor [role='tabpanel'] {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 24px 24px;
+}
+
+.baseveo-studio .sql-editor [role='tabpanel'] > p {
+  margin: 0;
+}
+
+.baseveo-studio .sql-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 24px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.baseveo-studio .sql-tabs [role='tablist'] {
+  display: flex;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.baseveo-studio .sql-tabs [role='presentation'] {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  border-bottom: 2px solid transparent;
+}
+
+.baseveo-studio .sql-tabs .current {
+  border-bottom-color: var(--green-text);
+}
+
+.baseveo-studio .sql-tabs button {
+  border: none;
+  background: none;
+  color: var(--text-muted);
+}
+
+.baseveo-studio .sql-tabs [role='tab'] {
+  max-width: 14rem;
+  padding: 0 4px 0 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.baseveo-studio .sql-tabs [role='tab']:focus-visible {
+  outline-offset: -2px;
+}
+
+.baseveo-studio .sql-tabs [aria-selected='true'] {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.baseveo-studio .sql-tabs .close,
+.baseveo-studio .sql-tabs .add {
+  min-height: 26px;
+  padding: 0 6px;
+}
+
+.baseveo-studio .sql-tabs .close svg {
+  margin: 0;
+}
+
+.baseveo-studio .edited {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: var(--warning);
+}
+
+.baseveo-studio .sql-editor .actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.baseveo-studio .sql-editor .actions button svg {
+  margin: 0;
+}
+
+.baseveo-studio .sql-editor .result {
+  margin-top: 0;
+}
+
+/* The editor inside is in a shadow root: its own look is in CodeEditor.tsx. */
+.baseveo-studio .code-editor {
+  height: 260px;
+  min-height: 120px;
+  overflow: hidden;
+  resize: vertical;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+}
+
+.baseveo-studio .code-editor:focus-within {
+  border-color: var(--green-text);
+}
+
+@media (max-width: 900px) {
+  .baseveo-studio .sql-page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .baseveo-studio .sql-page > aside {
+    order: 1;
+    border-top: 1px solid var(--line);
+    border-right: none;
+  }
 }
 
 .baseveo-studio button.primary {

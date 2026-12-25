@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react';
+import { lazy, Suspense, useMemo, type ReactNode } from 'react';
 
 import { createApiClient } from '../api/client';
 import type { Transport } from '../api/transport';
@@ -8,13 +8,21 @@ import { PoliciesPage } from '../policies/PoliciesPage';
 import type { StudioLocation } from '../routing/location';
 import { parseRoute, routePath } from '../routing/routes';
 import { SchemaPage } from '../schema/SchemaPage';
-import { SqlEditor } from '../sql/SqlEditor';
-import { historyKey } from '../sql/scriptHistory';
 import { TablesPage } from '../tables/TablesPage';
 import { UsersPage } from '../users/UsersPage';
 import { UnsavedChanges } from './UnsavedChanges';
 import { useGuardedLocation } from './useGuardedLocation';
 import { Sidebar, type HostLink } from './Sidebar';
+
+/** Loaded when it is first opened: its code editor weighs more than the other screens together. */
+const SqlEditor = lazy(async () => {
+  try {
+    return { default: (await import('../sql/SqlEditor')).SqlEditor };
+  } catch {
+    // The host may have replaced its files with those of another version since the page opened.
+    return { default: () => <p role="alert">The SQL editor could not load: reload the page.</p> };
+  }
+});
 
 /** What a host gives Studio to show one project. */
 export interface StudioProps {
@@ -63,7 +71,11 @@ export function Studio({ transport, schema, location, topBar, hostLinks = [] }: 
         );
       break;
     case 'sql':
-      screen = <SqlEditor client={client} historyKey={historyKey(transport.baseURL)} />;
+      screen = (
+        <Suspense fallback={<p role="status">Loading the SQL editor…</p>}>
+          <SqlEditor client={client} schema={schema} project={transport.baseURL} />
+        </Suspense>
+      );
       break;
     case 'schema':
       screen = (
