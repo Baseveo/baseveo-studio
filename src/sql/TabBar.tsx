@@ -8,7 +8,7 @@ interface TabBarProps {
   readonly onShow: (id: string) => void;
   readonly onAdd: () => void;
   readonly onClose: (tab: Tab) => void;
-  readonly onRename: (id: string, name: string) => void;
+  readonly onRename: (tab: Tab, name: string) => void;
   /** Puts a tab at a place, counted from 0. */
   readonly onMove: (id: string, place: number) => void;
 }
@@ -79,7 +79,7 @@ export function TabBar({ open, onShow, onAdd, onClose, onRename, onMove }: TabBa
                 onDone={(name) => {
                   setRenaming(null);
                   if (name !== null) {
-                    onRename(tab.id, name);
+                    onRename(tab, name);
                   }
                 }}
               />

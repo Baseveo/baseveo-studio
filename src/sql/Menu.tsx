@@ -1,14 +1,16 @@
 import { ChevronDown } from 'lucide-react';
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
 interface MenuProps<Value extends string> {
   readonly label: string;
+  /** Shown in place of the label, which names the button. */
+  readonly icon?: ReactNode;
   readonly items: readonly { readonly value: Value; readonly label: string }[];
   readonly onChoose: (value: Value) => void;
 }
 
 /** A button that opens a list of actions. */
-export function Menu<Value extends string>({ label, items, onChoose }: MenuProps<Value>) {
+export function Menu<Value extends string>({ label, icon, items, onChoose }: MenuProps<Value>) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
 
@@ -42,13 +44,18 @@ export function Menu<Value extends string>({ label, items, onChoose }: MenuProps
         ref={button}
         type="button"
         aria-haspopup="menu"
+        aria-label={icon === undefined ? undefined : label}
         aria-expanded={open}
         onClick={() => {
           setOpen(!open);
         }}
       >
-        {label}
-        <ChevronDown size={14} aria-hidden="true" />
+        {icon ?? (
+          <>
+            {label}
+            <ChevronDown size={14} aria-hidden="true" />
+          </>
+        )}
       </button>
       {open && (
         <div role="menu" aria-label={label}>

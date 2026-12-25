@@ -22,7 +22,12 @@ describe('tabs', () => {
   });
 
   it('opens a script in place of an empty tab only', () => {
-    const script = { name: 'Saved', script: 'select 1;\r\n', baseline: 'select 1;\r\n' };
+    const script = {
+      name: 'Saved',
+      script: 'select 1;\r\n',
+      baseline: 'select 1;\r\n',
+      scriptId: null,
+    };
     const opened = openTab(three, script);
     expect(names(opened)).toEqual(['Query 1', 'Query 2', 'Saved']);
     expect(activeTab(opened).script).toBe('select 1;\n');

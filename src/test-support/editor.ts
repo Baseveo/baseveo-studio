@@ -52,7 +52,14 @@ export function selectText(part: string): void {
 export function pressInScript(key: string, options: Readonly<Record<string, unknown>> = {}): void {
   act(() => {
     editorView().contentDOM.dispatchEvent(
-      new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...options }),
+      new KeyboardEvent('keydown', {
+        key,
+        bubbles: true,
+        cancelable: true,
+        // As a real key does, it leaves the shadow root of the editor.
+        composed: true,
+        ...options,
+      }),
     );
   });
 }
