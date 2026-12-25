@@ -84,7 +84,7 @@ export function countChanges(changes: readonly RowChange[]): number {
 export function changeStatement(schema: string, table: string, change: RowChange): Statement {
   switch (change.kind) {
     case 'insert':
-      return insertStatement(schema, table, change.values);
+      return insertStatement(schema, table, change.values, { returning: true });
     case 'update':
       return updateStatement(schema, table, change.key, change.values);
     case 'delete':

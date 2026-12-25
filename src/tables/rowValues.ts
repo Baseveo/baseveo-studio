@@ -136,17 +136,23 @@ function convert(
   if (field.isNull) {
     return { ok: true, value: null };
   }
-  const family = typeFamily(column.type);
-  if (family === 'json' && !parseJson(field.text).ok) {
+  if (typeFamily(column.type) === 'json' && !parseJson(field.text).ok) {
     return { ok: false, error: `Invalid JSON in column ${column.name}.` };
   }
-  if (family === 'array') {
-    // Shown as JSON, and accepted as a Postgres literal too: {a,b}.
-    const parsed = parseJson(field.text);
+  return { ok: true, value: typedText(column, field.text) };
+}
+
+/**
+ * The text Postgres reads for a value that was typed, or read from a file. An array is shown as
+ * JSON, and accepted as a Postgres literal too: {a,b}. Any other text stays as it is: a parsed
+ * document would lose the digits of its large numbers.
+ */
+export function typedText(column: Column, text: string): SqlValue {
+  if (typeFamily(column.type) === 'array' && text.trimStart().startsWith('[')) {
+    const parsed = parseJson(text);
     if (parsed.ok && Array.isArray(parsed.value)) {
-      return { ok: true, value: postgresText(column, parsed.value) };
+      return postgresText(column, parsed.value);
     }
   }
-  // As typed: a parsed document would lose the digits of its large numbers.
-  return { ok: true, value: field.text };
+  return text;
 }

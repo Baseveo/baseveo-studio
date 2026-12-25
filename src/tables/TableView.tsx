@@ -7,6 +7,7 @@ import { ExportPanel } from './ExportPanel';
 import { FilterBar } from './FilterBar';
 import { Pager } from './Pager';
 import { RowForm } from './RowForm';
+import { ImportPanel } from './ImportPanel';
 import { gridRowId, RowGrid } from './RowGrid';
 import type { RowQuery } from './rowQuery';
 import {
@@ -20,6 +21,7 @@ import {
 } from './rowValues';
 import { SidePanel } from './SidePanel';
 import { changesLabel, useChanges } from './useChanges';
+import { useUnsaved } from './useUnsaved';
 import { useRows, type ShownRows } from './useRows';
 
 interface TableViewProps {
@@ -33,10 +35,12 @@ interface TableViewProps {
   readonly onUnsaved: (unsaved: boolean) => void;
 }
 
-/** The row in the panel: a new one, maybe already waiting, or one of the table. */
-type Editing =
-  | { readonly mode: 'insert'; readonly id: string; readonly fields: FormFields }
-  | { readonly mode: 'update'; readonly row: Row };
+/** The panel open: a new row, maybe already waiting, a row of the table, or a file. */
+type Panel =
+  | { readonly kind: 'insert'; readonly id: string; readonly fields: FormFields }
+  | { readonly kind: 'update'; readonly row: Row }
+  | { readonly kind: 'export' }
+  | { readonly kind: 'import' };
 
 const nothingSelected: ReadonlySet<string> = new Set();
 
@@ -53,14 +57,11 @@ export function TableView({
   onUnsaved,
 }: TableViewProps) {
   const { shown, error, loading, reload } = useRows(client, table, query);
-  const { changes, failure, notice, saving, setChanges, save } = useChanges(
-    client,
-    schema,
-    table,
-    onUnsaved,
-  );
-  const [editing, setEditing] = useState<Editing | null>(null);
-  const [exporting, setExporting] = useState(false);
+  const { changes, failure, notice, saving, setChanges, save } = useChanges(client, schema, table);
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const [importing, setImporting] = useState(false);
+  const busy = saving || importing;
+  useUnsaved(changes.length > 0 || importing, onUnsaved);
   const [inserted, setInserted] = useState(0);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   // A selection is of the rows on screen: other rows, or the same ones read again, start anew.
@@ -70,6 +71,10 @@ export function TableView({
   const selected = selection?.of === shown ? selection.ids : nothingSelected;
   const editable = canEditRows(table);
   const columns = formColumns(table);
+
+  function closePanel() {
+    setPanel(null);
+  }
 
   function select(ids: ReadonlySet<string>) {
     setSelection({ of: shown, ids });
@@ -92,22 +97,19 @@ export function TableView({
   }
 
   function keepPanel(fields: FormFields): string | null {
-    if (editing === null) {
-      return null;
-    }
     let refusal: string | null = null;
-    if (editing.mode === 'update') {
-      refusal = keepRow(editing.row, fields);
-    } else {
+    if (panel?.kind === 'update') {
+      refusal = keepRow(panel.row, fields);
+    } else if (panel?.kind === 'insert') {
       const conversion = buildInsert(columns, fields);
       if (conversion.ok) {
-        setChanges(queueInsert(changes, editing.id, conversion.values));
+        setChanges(queueInsert(changes, panel.id, conversion.values));
       } else {
         refusal = conversion.error;
       }
     }
     if (refusal === null) {
-      setEditing(null);
+      setPanel(null);
     }
     return refusal;
   }
@@ -128,7 +130,7 @@ export function TableView({
 
   async function saveAll() {
     if (await save()) {
-      setEditing(null);
+      setPanel(null);
       reload();
     }
   }
@@ -146,11 +148,10 @@ export function TableView({
         {editable ? (
           <button
             type="button"
-            disabled={saving}
+            disabled={busy}
             onClick={() => {
-              setExporting(false);
-              setEditing({
-                mode: 'insert',
+              setPanel({
+                kind: 'insert',
                 id: `new ${String(inserted)}`,
                 fields: fieldsFromRow(columns),
               });
@@ -162,11 +163,22 @@ export function TableView({
         ) : (
           <p>Read only: only tables with a primary key can be edited here.</p>
         )}
+        {table.kind === 'table' && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              setPanel({ kind: 'import' });
+            }}
+          >
+            Import
+          </button>
+        )}
         <button
           type="button"
+          disabled={busy}
           onClick={() => {
-            setEditing(null);
-            setExporting(true);
+            setPanel({ kind: 'export' });
           }}
         >
           Export
@@ -175,7 +187,7 @@ export function TableView({
           <button
             type="button"
             className="danger"
-            disabled={saving}
+            disabled={busy}
             onClick={() => {
               setConfirmingDelete(true);
             }}
@@ -185,7 +197,7 @@ export function TableView({
         )}
         {editable && selected.size > 0 && confirmingDelete && (
           <>
-            <button type="button" className="danger" disabled={saving} onClick={deleteSelected}>
+            <button type="button" className="danger" disabled={busy} onClick={deleteSelected}>
               Confirm deletion of {rowsLabel}
             </button>
             <button
@@ -215,9 +227,10 @@ export function TableView({
           changes={changes}
           failure={failure?.message ?? null}
           saving={saving}
+          locked={busy}
           onSave={() => void saveAll()}
           onDiscard={() => {
-            setEditing(null);
+            setPanel(null);
             setChanges([]);
           }}
         />
@@ -233,20 +246,18 @@ export function TableView({
         }}
         changes={changes}
         failedId={failure?.changeId ?? null}
-        locked={saving}
+        locked={busy}
         selected={selected}
         onSelect={select}
         onEditCell={(row, column, field) =>
           keepRow(row, { ...fieldsFromRow(columns, withChanges(row)), [column.name]: field })
         }
         onEditRow={(row) => {
-          setExporting(false);
-          setEditing({ mode: 'update', row });
+          setPanel({ kind: 'update', row });
         }}
         onEditInsert={(change) => {
-          setExporting(false);
-          setEditing({
-            mode: 'insert',
+          setPanel({
+            kind: 'insert',
             id: change.id,
             fields: fieldsFromRow(columns, change.values),
           });
@@ -257,7 +268,7 @@ export function TableView({
       />
       <Pager shown={shown} query={query} loading={loading} onChange={onQueryChange} />
 
-      {exporting && (
+      {panel?.kind === 'export' && (
         <ExportPanel
           client={client}
           schema={schema}
@@ -265,31 +276,35 @@ export function TableView({
           query={query}
           selectedRows={selectedRows}
           unsaved={changes.length > 0}
-          onClose={() => {
-            setExporting(false);
-          }}
+          onClose={closePanel}
         />
       )}
-      {editing !== null && !saving && (
+      {panel?.kind === 'import' && (
+        <ImportPanel
+          client={client}
+          schema={schema}
+          table={table}
+          onRunning={setImporting}
+          onImported={reload}
+          onClose={closePanel}
+        />
+      )}
+      {(panel?.kind === 'insert' || panel?.kind === 'update') && !saving && (
         <SidePanel
-          title={editing.mode === 'insert' ? `New row in ${table.name}` : `Row of ${table.name}`}
-          onClose={() => {
-            setEditing(null);
-          }}
+          title={panel.kind === 'insert' ? `New row in ${table.name}` : `Row of ${table.name}`}
+          onClose={closePanel}
         >
           <RowForm
-            key={editing.mode === 'insert' ? editing.id : gridRowId(table, editing.row, 0)}
+            key={panel.kind === 'insert' ? panel.id : gridRowId(table, panel.row, 0)}
             columns={columns}
             initial={
-              editing.mode === 'insert'
-                ? editing.fields
-                : fieldsFromRow(columns, withChanges(editing.row))
+              panel.kind === 'insert'
+                ? panel.fields
+                : fieldsFromRow(columns, withChanges(panel.row))
             }
-            existing={editing.mode === 'update'}
+            existing={panel.kind === 'update'}
             onKeep={keepPanel}
-            onCancel={() => {
-              setEditing(null);
-            }}
+            onCancel={closePanel}
           />
         </SidePanel>
       )}
@@ -301,19 +316,21 @@ interface ChangeBarProps {
   readonly changes: readonly RowChange[];
   readonly failure: string | null;
   readonly saving: boolean;
+  /** Stops the two buttons. */
+  readonly locked: boolean;
   readonly onSave: () => void;
   readonly onDiscard: () => void;
 }
 
 /** How many edits wait, and the two ways to end them. */
-function ChangeBar({ changes, failure, saving, onSave, onDiscard }: ChangeBarProps) {
+function ChangeBar({ changes, failure, saving, locked, onSave, onDiscard }: ChangeBarProps) {
   return (
     <div role="group" aria-label="Unsaved changes" className="change-bar">
       <strong>{changesLabel(changes)}</strong>
-      <button type="button" className="primary" disabled={saving} onClick={onSave}>
+      <button type="button" className="primary" disabled={locked} onClick={onSave}>
         {saving ? 'Saving…' : 'Save changes'}
       </button>
-      <button type="button" disabled={saving} onClick={onDiscard}>
+      <button type="button" disabled={locked} onClick={onDiscard}>
         Discard
       </button>
       {failure !== null && <p role="alert">{failure}</p>}
