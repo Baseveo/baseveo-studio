@@ -20,6 +20,8 @@ function showEditor(routes: Parameters<typeof fakeFetch>[0]) {
   const fake = fakeFetch({
     'GET /meta/v1/schemas': { body: { schemas: ['public'] } },
     'GET /meta/v1/schemas/public/tables': { body: { tables: [todosTable] } },
+    'GET /meta/v1/studio/folders': { body: { folders: [] } },
+    'GET /meta/v1/studio/scripts': { body: { scripts: [] } },
     ...routes,
   });
   const { unmount } = render(
@@ -216,7 +218,7 @@ describe('SqlEditor', () => {
     expect(shownScript()).toBe('select 2');
 
     fireEvent.click(screen.getByRole('button', { name: 'Close Query 2' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Close the tab' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close without saving' }));
     expect(screen.getAllByRole('tab')).toHaveLength(1);
 
     // Nothing was typed in this one.

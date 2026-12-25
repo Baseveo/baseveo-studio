@@ -747,6 +747,88 @@
   overflow-y: auto;
 }
 
+/* Scripts have menus that a scrolling list would cut. */
+.baseveo-studio .sql-page > aside [aria-label='Saved scripts'] ul,
+.baseveo-studio .sql-page > aside [aria-label='Favorites'] ul {
+  max-height: none;
+  overflow: visible;
+}
+
+.baseveo-studio .sql-page > aside li ul {
+  margin-left: 14px;
+}
+
+.baseveo-studio .sql-page > aside header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.baseveo-studio .sql-page > aside section + section {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.baseveo-studio .sql-page > aside :is(header, .menu) > button {
+  min-height: 28px;
+  padding: 0 7px;
+  border-color: transparent;
+  background: none;
+  color: var(--text-muted);
+}
+
+.baseveo-studio .sql-page > aside :is(header, .menu) > button svg {
+  margin: 0;
+}
+
+.baseveo-studio .sql-page > aside .menu [role='menu'] {
+  right: 0;
+  left: auto;
+}
+
+.baseveo-studio .script-row {
+  display: flex;
+  align-items: center;
+}
+
+.baseveo-studio .script-row > button {
+  flex: 1;
+  min-width: 0;
+  min-height: 30px;
+  padding: 0 6px;
+  overflow: hidden;
+  border: none;
+  background: none;
+  font-weight: 400;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.baseveo-studio .script-row > button:hover {
+  background: #e8f0f1;
+}
+
+.baseveo-studio .script-row > button[aria-current] {
+  background: var(--mint-wash);
+  color: var(--green-text);
+}
+
+.baseveo-studio .place-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(24rem, 100%);
+  padding: 20px;
+  background: var(--surface);
+  border-radius: 12px;
+}
+
+.baseveo-studio .place-form p {
+  margin: 0;
+}
+
 .baseveo-studio .sql-page > aside li > button {
   display: flex;
   flex-direction: column;
@@ -894,6 +976,7 @@
   justify-content: flex-start;
   border: none;
   font-weight: 400;
+  text-align: left;
   white-space: nowrap;
 }
 

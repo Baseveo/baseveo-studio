@@ -1,6 +1,6 @@
 /**
  * The open tabs of the SQL editor, kept per browser in localStorage like the history: a script
- * that is not saved can hold a secret, which must not reach the project's database.
+ * can hold a secret, which must not reach the project's database unless the user saves it.
  * @module
  */
 import { z } from 'zod';
@@ -11,6 +11,8 @@ const tabSchema = z.object({
   script: z.string(),
   /** The text that closing the tab does not lose: a script differs from it once edited. */
   baseline: z.string(),
+  /** The saved script that it is, or null. */
+  scriptId: z.string().nullable().default(null),
 });
 const openTabsSchema = z.object({ tabs: z.array(tabSchema).min(1), activeId: z.string() });
 
@@ -40,7 +42,7 @@ function newId(): string {
 
 /** Whether closing tab would lose what was typed in it. */
 export function isEdited(tab: Tab): boolean {
-  return tab.script !== tab.baseline && tab.script.trim() !== '';
+  return tab.script !== tab.baseline && (tab.scriptId !== null || tab.script.trim() !== '');
 }
 
 /** The tab shown. */
@@ -65,17 +67,25 @@ function nextName(tabs: readonly Tab[]): string {
 /** Adds an empty tab at the end and shows it. */
 export function addTab(open: OpenTabs | null): OpenTabs {
   const tabs = open?.tabs ?? [];
-  const tab = { id: newId(), name: nextName(tabs), script: '', baseline: '' };
+  const tab = { id: newId(), name: nextName(tabs), script: '', baseline: '', scriptId: null };
   return { tabs: [...tabs, tab], activeId: tab.id };
+}
+
+/** A text as the editor holds it: another ending of its lines would look like an edit. */
+export function withPlainLineEnds(text: string): string {
+  return text.replace(/\r\n?/g, '\n');
 }
 
 /** Opens a script in a new tab, or in the one shown when nothing was typed in it. */
 export function openTab(open: OpenTabs, { script, baseline, ...rest }: NewTab): OpenTabs {
-  // The editor ends lines with \n only: another ending would look like an edit.
-  const normal = (text: string) => text.replace(/\r\n?/g, '\n');
-  const tab = { ...rest, id: newId(), script: normal(script), baseline: normal(baseline) };
+  const tab = {
+    ...rest,
+    id: newId(),
+    script: withPlainLineEnds(script),
+    baseline: withPlainLineEnds(baseline),
+  };
   const shown = activeTab(open);
-  const replaced = shown.script === '' && shown.baseline === '';
+  const replaced = shown.script === '' && shown.baseline === '' && shown.scriptId === null;
   return {
     tabs: replaced
       ? open.tabs.map((other) => (other.id === shown.id ? tab : other))

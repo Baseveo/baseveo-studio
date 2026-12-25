@@ -30,6 +30,7 @@ import {
 import type { Statement } from '../database/sql';
 import { filterParameter, type RowFilter, type SortKey } from '../tables/rowQuery';
 import { createFunctionsApi, type FunctionsApi } from './functions';
+import { createSavedScriptsApi, type SavedScriptsApi } from './savedScripts';
 import type { Transport } from './transport';
 
 /** An error answered by the gateway or a service, or a body Studio could not understand. */
@@ -136,6 +137,8 @@ export interface ApiClient {
   deleteObject(bucket: string, name: string): Promise<void>;
   /** Edge functions: see functions.ts. */
   readonly functions: FunctionsApi;
+  /** The SQL scripts saved in the project: see savedScripts.ts. */
+  readonly savedScripts: SavedScriptsApi;
 }
 
 /** A bucket's visibility and limits, as Studio sends them. */
@@ -365,6 +368,7 @@ export function createApiClient(transport: Transport): ApiClient {
       await send('DELETE', objectPath(bucket, name));
     },
     functions: createFunctionsApi(send, exchange),
+    savedScripts: createSavedScriptsApi(send),
   };
 }
 

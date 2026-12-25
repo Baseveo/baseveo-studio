@@ -1,13 +1,15 @@
-import { Play, WandSparkles } from 'lucide-react';
+import { Play, Save, WandSparkles } from 'lucide-react';
 import { useRef, useState } from 'react';
 
 import type { ApiClient } from '../api/client';
+import { savedScriptsError, type ScriptSummary } from '../api/savedScripts';
 import { ConfirmDialog } from './ConfirmDialog';
 import { CodeEditor, type CodeEditorHandle, type Selection } from './CodeEditor';
 import { destructiveStatements, type DestructiveStatement } from './destructive';
 import { formatScript } from './format';
 import { firstLine, HistoryList } from './HistoryList';
 import { Menu } from './Menu';
+import { PlaceDialog } from './PlaceDialog';
 import { PlanTable } from './PlanTable';
 import { ResultView } from './ResultView';
 import {
@@ -17,6 +19,8 @@ import {
   writeHistory,
   type HistoryEntry,
 } from './scriptHistory';
+import { ScriptPanel } from './ScriptPanel';
+import { destinations } from './scriptTree';
 import { TabBar } from './TabBar';
 import {
   activeTab,
@@ -27,6 +31,7 @@ import {
   moveTab,
   openTab,
   tabsKey,
+  withPlainLineEnds,
   type Tab,
 } from './tabs';
 import { templates } from './templates';
@@ -34,6 +39,8 @@ import { useCatalog } from './useCatalog';
 import { useOpenTabs } from './useOpenTabs';
 import { isWord, splitStatements, tokenize } from './tokens';
 import { useRuns, type Runnable } from './useRuns';
+import { useSavedScripts } from './useSavedScripts';
+import { detached, useScriptSaving } from './useScriptSaving';
 
 interface SqlEditorProps {
   readonly client: ApiClient;
@@ -91,7 +98,30 @@ export function SqlEditor({
   const [asking, setAsking] = useState<Question | null>(null);
   const editor = useRef<CodeEditorHandle>(null);
 
-  const tab = activeTab(open);
+  const saved = useSavedScripts(client);
+  const saving = useScriptSaving({
+    client,
+    tabs: { latest, change },
+    onProblem: setNotice,
+    onSaved: (tab, thenClose) => {
+      setNotice('Saved.');
+      void saved.reload();
+      const now = latest().tabs.find((candidate) => candidate.id === tab.id);
+      if (thenClose && now !== undefined && !isEdited(now)) {
+        close(tab);
+      }
+    },
+  });
+
+  // A saved script may have been renamed since its tab was opened.
+  const named = {
+    ...open,
+    tabs: open.tabs.map((tab) => ({
+      ...tab,
+      name: saved.scripts.find((script) => script.id === tab.scriptId)?.name ?? tab.name,
+    })),
+  };
+  const tab = activeTab(named);
   const { running, results, plan, failure } = runs.of(tab.id);
   const selected = selectedPart(tab, selection) !== null;
 
@@ -190,8 +220,48 @@ export function SqlEditor({
     editor.current?.focus();
   }
 
-  function openScript(name: string, script: string) {
-    show((current) => openTab(current, { name, script, baseline: script }));
+  function openScript(name: string, script: string, scriptId: string | null = null) {
+    show((current) => openTab(current, { name, script, baseline: script, scriptId }));
+  }
+
+  /** Shows a saved script as it is now, unless its tab has edits to keep. */
+  async function openSaved({ id, name }: ScriptSummary) {
+    const opened = () => latest().tabs.find((candidate) => candidate.scriptId === id);
+    const before = opened();
+    if (before !== undefined && isEdited(before)) {
+      show((current) => ({ ...current, activeId: before.id }));
+      return;
+    }
+    try {
+      const { content } = await client.savedScripts.readScript(id);
+      const already = opened();
+      if (already === undefined) {
+        openScript(name, content, id);
+      } else {
+        const script = withPlainLineEnds(content);
+        show((current) => ({
+          ...(isEdited(already)
+            ? current
+            : changeTab(current, already.id, { script, baseline: script })),
+          activeId: already.id,
+        }));
+      }
+    } catch (caught) {
+      setNotice(savedScriptsError(caught));
+      await saved.reload();
+    }
+  }
+
+  async function rename(renamed: Tab, name: string) {
+    try {
+      if (renamed.scriptId !== null) {
+        await client.savedScripts.updateScript(renamed.scriptId, { name });
+        await saved.reload();
+      }
+      change((current) => changeTab(current, renamed.id, { name }));
+    } catch (caught) {
+      setNotice(`Not renamed. ${savedScriptsError(caught)}`);
+    }
   }
 
   function close(closed: Tab) {
@@ -201,8 +271,28 @@ export function SqlEditor({
   }
 
   return (
-    <div className="sql-page">
+    <div
+      className="sql-page"
+      onKeyDown={(event) => {
+        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+          event.preventDefault();
+          void saving.save(tab.id);
+        }
+      }}
+    >
       <aside aria-label="Scripts">
+        <ScriptPanel
+          client={client}
+          saved={saved}
+          shownId={tab.scriptId}
+          onOpen={(script) => void openSaved(script)}
+          onDeleted={(id) => {
+            change((current) => {
+              const orphan = current.tabs.find((candidate) => candidate.scriptId === id);
+              return orphan === undefined ? current : changeTab(current, orphan.id, detached);
+            });
+          }}
+        />
         <HistoryList
           history={history}
           error={historyError}
@@ -216,7 +306,7 @@ export function SqlEditor({
       </aside>
       <section aria-label="SQL editor" className="sql-editor">
         <TabBar
-          open={open}
+          open={named}
           onShow={(id) => {
             change((current) => ({ ...current, activeId: id }));
             setNotice(null);
@@ -231,9 +321,7 @@ export function SqlEditor({
               close(closed);
             }
           }}
-          onRename={(id, name) => {
-            change((current) => changeTab(current, id, { name }));
-          }}
+          onRename={(renamed, name) => void rename(renamed, name)}
           onMove={(id, place) => {
             change((current) => moveTab(current, id, place));
           }}
@@ -260,6 +348,15 @@ export function SqlEditor({
                 Cancel
               </button>
             )}
+            <button
+              type="button"
+              title="Ctrl+S or Cmd+S"
+              onClick={() => void saving.save(tab.id)}
+              disabled={tab.scriptId === null ? tab.script.trim() === '' : !isEdited(tab)}
+            >
+              <Save size={14} aria-hidden="true" />
+              Save
+            </button>
             <button
               type="button"
               title="Shift+Alt+F"
@@ -332,8 +429,17 @@ export function SqlEditor({
       {closing !== null && (
         <ConfirmDialog
           label={`Close ${closing.name}`}
-          confirm="Close the tab"
+          confirm={isEdited(closing) ? 'Close without saving' : 'Close the tab'}
           refuse="Keep it open"
+          {...(isEdited(closing) && {
+            alternative: {
+              label: 'Save',
+              onChoose: () => {
+                setClosing(null);
+                void saving.save(closing.id, true);
+              },
+            },
+          })}
           onConfirm={() => {
             close(closing);
           }}
@@ -345,6 +451,32 @@ export function SqlEditor({
             {runs.of(closing.id).running && 'The script that runs will be cancelled. '}
             {isEdited(closing) &&
               `What you typed in ${closing.name} is not saved and will be lost.`}
+          </p>
+        </ConfirmDialog>
+      )}
+      {saving.question?.ask === 'place' && (
+        <PlaceDialog
+          title="Save the script"
+          action="Save"
+          fields="both"
+          initial={{ name: saving.question.tab.name, folderId: null }}
+          destinations={destinations(saved.tree)}
+          onSubmit={saving.saveAt}
+          onClose={saving.dismiss}
+        />
+      )}
+      {saving.question?.ask === 'replace' && (
+        <ConfirmDialog
+          label="The script changed elsewhere"
+          confirm="Replace it"
+          refuse="Cancel"
+          alternative={{ label: 'Save as a new script', onChoose: saving.keepBoth }}
+          onConfirm={() => void saving.replace()}
+          onRefuse={saving.dismiss}
+        >
+          <p>
+            Another text was saved under {saving.question.tab.name} since you opened it. Saving
+            yours would replace it.
           </p>
         </ConfirmDialog>
       )}
