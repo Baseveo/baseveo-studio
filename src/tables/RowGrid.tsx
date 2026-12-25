@@ -34,7 +34,30 @@ export function gridRowId(table: Table, row: Row, index: number): string {
   return canEditRows(table) ? rowId(rowKey(table, row)) : String(index);
 }
 
-function Value({ value }: { readonly value: unknown }) {
+function Value({ value, column }: { readonly value: unknown; readonly column?: string }) {
+  if (typeof value === 'string' && value.trim() && value.length <= 50) {
+    if (column === 'name' && value.includes(' ')) {
+      const initials = value
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((part) => part.charAt(0))
+        .join('');
+      return (
+        <span className="named-value">
+          <span aria-hidden="true" className="initials" data-initials={initials} />
+          {value}
+        </span>
+      );
+    }
+    if (column === 'plan' || column === 'status') {
+      return (
+        <span className={'cell-tag ' + column} data-tone={value.toLowerCase()}>
+          {value}
+        </span>
+      );
+    }
+  }
   return value === null ? 'NULL' : displayValue(value);
 }
 
@@ -104,7 +127,11 @@ export function RowGrid({
                     const value = change.values[column.name];
                     return (
                       <td key={column.name} className={value == null ? 'null' : undefined}>
-                        {value === undefined ? 'default' : <Value value={value} />}
+                        {value === undefined ? (
+                          'default'
+                        ) : (
+                          <Value column={column.name} value={value} />
+                        )}
                       </td>
                     );
                   })}
@@ -201,7 +228,7 @@ export function RowGrid({
                           : undefined
                       }
                     >
-                      <Value value={value} />
+                      <Value column={column.name} value={value} />
                     </td>
                   );
                 })}

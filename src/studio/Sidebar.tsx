@@ -1,3 +1,4 @@
+import { Table2, SquareTerminal, Network, Users, ShieldCheck, Zap, HardDrive } from 'lucide-react';
 import type { MouseEvent } from 'react';
 
 import type { StudioLocation } from '../routing/location';
@@ -12,6 +13,15 @@ export interface HostLink {
 }
 
 /** The screens Studio owns, grouped by domain. */
+const symbols = {
+  tables: Table2,
+  sql: SquareTerminal,
+  schema: Network,
+  users: Users,
+  policies: ShieldCheck,
+  functions: Zap,
+  files: HardDrive,
+};
 const sections = [
   {
     label: 'Database',
@@ -65,18 +75,23 @@ export function Sidebar({ route, location, hostLinks }: SidebarProps) {
       {sections.map((section) => (
         <div key={section.label} className="studio-sidebar-section">
           <span className="studio-sidebar-label">{section.label}</span>
-          {section.entries.map((entry) => (
-            <a
-              key={entry.screen}
-              href={location.href(entry.path)}
-              aria-current={route.screen === entry.screen ? 'page' : undefined}
-              onClick={(event) => {
-                followInside(event, location, entry.path);
-              }}
-            >
-              {entry.label}
-            </a>
-          ))}
+          {section.entries.map((entry) => {
+            const Icon = symbols[entry.screen];
+            return (
+              <a
+                title={entry.label}
+                key={entry.screen}
+                href={location.href(entry.path)}
+                aria-current={route.screen === entry.screen ? 'page' : undefined}
+                onClick={(event) => {
+                  followInside(event, location, entry.path);
+                }}
+              >
+                <Icon size={19} aria-hidden="true" />
+                <span>{entry.label}</span>
+              </a>
+            );
+          })}
         </div>
       ))}
       {hostLinks.length > 0 && (

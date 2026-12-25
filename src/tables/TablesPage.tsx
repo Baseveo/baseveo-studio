@@ -1,3 +1,4 @@
+import { Plus, Search } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { errorMessage, type ApiClient } from '../api/client';
@@ -36,6 +37,7 @@ export function TablesPage({
 }: TablesPageProps) {
   const [tables, setTables] = useState<Table[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
   const [creating, setCreating] = useState(false);
   const shown = useRef(true);
   const rowQuery = useMemo(() => parseRowQuery(query), [query]);
@@ -101,25 +103,45 @@ export function TablesPage({
   if (tables === null) {
     return <p>Loading tables…</p>;
   }
+  const visibleTables = tables.filter((t) =>
+    t.name.toLowerCase().includes(search.trim().toLowerCase()),
+  );
   return (
     <div className="tables-page">
       <aside>
+        <h2>Tables</h2>
+        <div className="table-search">
+          <Search size={15} aria-hidden="true" />
+          <input
+            type="search"
+            aria-label="Search tables"
+            placeholder="Search tables"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+            }}
+          />
+        </div>
         <button
           type="button"
           onClick={() => {
             setCreating(true);
           }}
         >
-          New table
+          <Plus size={15} aria-hidden="true" /> New table
         </button>
-        <TableList
-          tables={tables}
-          selectedName={selected?.name ?? null}
-          onSelect={(name) => {
-            // Filters and sort name columns of the table that is left.
-            onOpen(name, '');
-          }}
-        />
+        {visibleTables.length === 0 && tables.length > 0 ? (
+          <p role="status">No matching tables.</p>
+        ) : (
+          <TableList
+            tables={visibleTables}
+            selectedName={selected?.name ?? null}
+            onSelect={(name) => {
+              // Filters and sort name columns of the table that is left.
+              onOpen(name, '');
+            }}
+          />
+        )}
       </aside>
       {selected === undefined && selectedName !== null && (
         <p role="alert">
