@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { ApiClient } from '../api/client';
 import type { Row, Table } from '../api/schemas';
 import { queueDeletes, queueInsert, queueUpdate, undoChange, type RowChange } from './changes';
+import { ExportPanel } from './ExportPanel';
 import { FilterBar } from './FilterBar';
 import { Pager } from './Pager';
 import { RowForm } from './RowForm';
@@ -59,6 +60,7 @@ export function TableView({
     onUnsaved,
   );
   const [editing, setEditing] = useState<Editing | null>(null);
+  const [exporting, setExporting] = useState(false);
   const [inserted, setInserted] = useState(0);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   // A selection is of the rows on screen: other rows, or the same ones read again, start anew.
@@ -110,11 +112,17 @@ export function TableView({
     return refusal;
   }
 
+  const selectedRows = shown.rows.filter((row, index) =>
+    selected.has(gridRowId(table, row, index)),
+  );
+
   function deleteSelected() {
-    const keys = shown.rows
-      .filter((row, index) => selected.has(gridRowId(table, row, index)))
-      .map((row) => rowKey(table, row));
-    setChanges(queueDeletes(changes, keys));
+    setChanges(
+      queueDeletes(
+        changes,
+        selectedRows.map((row) => rowKey(table, row)),
+      ),
+    );
     select(nothingSelected);
   }
 
@@ -140,6 +148,7 @@ export function TableView({
             type="button"
             disabled={saving}
             onClick={() => {
+              setExporting(false);
               setEditing({
                 mode: 'insert',
                 id: `new ${String(inserted)}`,
@@ -153,6 +162,15 @@ export function TableView({
         ) : (
           <p>Read only: only tables with a primary key can be edited here.</p>
         )}
+        <button
+          type="button"
+          onClick={() => {
+            setEditing(null);
+            setExporting(true);
+          }}
+        >
+          Export
+        </button>
         {editable && selected.size > 0 && !confirmingDelete && (
           <button
             type="button"
@@ -222,9 +240,11 @@ export function TableView({
           keepRow(row, { ...fieldsFromRow(columns, withChanges(row)), [column.name]: field })
         }
         onEditRow={(row) => {
+          setExporting(false);
           setEditing({ mode: 'update', row });
         }}
         onEditInsert={(change) => {
+          setExporting(false);
           setEditing({
             mode: 'insert',
             id: change.id,
@@ -237,6 +257,19 @@ export function TableView({
       />
       <Pager shown={shown} query={query} loading={loading} onChange={onQueryChange} />
 
+      {exporting && (
+        <ExportPanel
+          client={client}
+          schema={schema}
+          table={table}
+          query={query}
+          selectedRows={selectedRows}
+          unsaved={changes.length > 0}
+          onClose={() => {
+            setExporting(false);
+          }}
+        />
+      )}
       {editing !== null && !saving && (
         <SidePanel
           title={editing.mode === 'insert' ? `New row in ${table.name}` : `Row of ${table.name}`}

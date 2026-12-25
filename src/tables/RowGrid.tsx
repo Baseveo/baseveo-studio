@@ -75,18 +75,16 @@ export function RowGrid({
       <table>
         <thead>
           <tr>
-            {editable && (
-              <th scope="col">
-                <input
-                  type="checkbox"
-                  aria-label="Select all the rows of the page"
-                  checked={ids.length > 0 && ids.every((id) => selected.has(id))}
-                  onChange={(event) => {
-                    onSelect(new Set(event.target.checked ? ids : []));
-                  }}
-                />
-              </th>
-            )}
+            <th scope="col">
+              <input
+                type="checkbox"
+                aria-label="Select all the rows of the page"
+                checked={ids.length > 0 && ids.every((id) => selected.has(id))}
+                onChange={(event) => {
+                  onSelect(new Set(event.target.checked ? ids : []));
+                }}
+              />
+            </th>
             {table.columns.map((column) => (
               <SortHeader key={column.name} column={column} order={order} onSort={onSort} />
             ))}
@@ -141,18 +139,16 @@ export function RowGrid({
             const classes = [deleted && 'deleted', id === failedId && 'failed'].filter(Boolean);
             return (
               <tr key={id} className={classes.length === 0 ? undefined : classes.join(' ')}>
-                {editable && (
-                  <td>
-                    <input
-                      type="checkbox"
-                      aria-label={`Select row ${String(index + 1)}`}
-                      checked={selected.has(id)}
-                      onChange={(event) => {
-                        toggle(id, event.target.checked);
-                      }}
-                    />
-                  </td>
-                )}
+                <td>
+                  <input
+                    type="checkbox"
+                    aria-label={`Select row ${String(index + 1)}`}
+                    checked={selected.has(id)}
+                    onChange={(event) => {
+                      toggle(id, event.target.checked);
+                    }}
+                  />
+                </td>
                 {table.columns.map((column) => {
                   const changed = Object.hasOwn(updated, column.name);
                   const current = changed ? { ...row, ...updated } : row;

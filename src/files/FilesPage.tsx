@@ -4,6 +4,7 @@ import { errorMessage, type ApiClient, type BucketSettings } from '../api/client
 import type { Bucket, StoredObject } from '../api/schemas';
 import { BucketSettingsPanel, SettingsFields } from './BucketSettingsForm';
 import { emptySettingsText, parseSettings, type SettingsText } from './bucketSettings';
+import { saveWithLink } from './saveWithLink';
 import { formatSize } from './formatSize';
 
 /** Files per page of a bucket. */
@@ -387,14 +388,4 @@ function NewBucketForm({ onCreate }: NewBucketFormProps) {
       <button type="submit">Create bucket</button>
     </form>
   );
-}
-
-/** Saves contents through a temporary link, the way browsers download a generated file. */
-function saveWithLink(contents: Blob, name: string) {
-  const url = URL.createObjectURL(contents);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = name;
-  link.click();
-  URL.revokeObjectURL(url);
 }

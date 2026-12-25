@@ -25,6 +25,25 @@ export function qualifiedName(schema: string, table: string): string {
   return `${quoteIdentifier(schema)}.${quoteIdentifier(table)}`;
 }
 
+const escapes: Readonly<Record<string, string>> = {
+  '\\': '\\\\',
+  '\n': '\\n',
+  '\r': '\\r',
+};
+
+/**
+ * Writes a value as an SQL literal, on one line, for a script that has no parameters. A backslash
+ * goes in an escape string, which reads the same whatever standard_conforming_strings says.
+ */
+export function quoteLiteral(value: SqlValue): string {
+  if (value === null) {
+    return 'NULL';
+  }
+  const quoted = value.replaceAll("'", "''");
+  const escaped = quoted.replace(/[\\\n\r]/g, (character) => escapes[character] ?? character);
+  return escaped === quoted ? `'${quoted}'` : `E'${escaped}'`;
+}
+
 /** Writes an array as a Postgres literal; nested arrays are its other dimensions. */
 export function arrayLiteral(values: readonly unknown[], elementsAreJson = false): string {
   const elements = values.map((value) => {
