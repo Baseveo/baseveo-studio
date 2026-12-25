@@ -21,7 +21,7 @@ async function showFiles(
 ) {
   const fake = fakeFetch({
     'GET /storage/v1/bucket': { body: [avatars] },
-    'GET /storage/v1/list/avatars': { body: [note] },
+    'GET /storage/v1/list/avatars': { body: { objects: [note], next_after: null } },
     ...routes,
   });
   render(<FilesPage client={testClient(fake.fetch)} saveFile={saveFile} />);

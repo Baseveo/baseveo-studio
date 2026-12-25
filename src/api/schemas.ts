@@ -136,6 +136,13 @@ export const storedObjectSchema = z.object({
   updated_at: z.string(),
 });
 
+/** A page of a bucket's files. */
+export const objectPageSchema = z.object({
+  objects: z.array(storedObjectSchema),
+  /** Where the next page starts; null on the last one. */
+  next_after: z.string().nullable(),
+});
+
 /** A column of a table or view. */
 export type Column = z.infer<typeof columnSchema>;
 /** A reference from columns of a table to another table's key. */
@@ -160,3 +167,5 @@ export type UsersPage = z.infer<typeof usersResponseSchema>;
 export type Bucket = z.infer<typeof bucketSchema>;
 /** A stored file, without its contents. */
 export type StoredObject = z.infer<typeof storedObjectSchema>;
+/** A page of a bucket's files. */
+export type ObjectPage = z.infer<typeof objectPageSchema>;

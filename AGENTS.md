@@ -27,7 +27,7 @@ Its project screens are also those of the cloud console: this repository publish
 - `src/users`: paginated account list, search by email, creation and deletion
 - `src/schema`: schema view; `schemaLayout.ts` places the tables and draws the references with fixed sizes, without measuring the page
 - `src/policies`: row level security and policies of the exposed schema; `policySql.ts` writes the statements, which run through `/meta/v1/query` in one transaction
-- `src/files`: buckets, a bucket's files, upload, download and deletion
+- `src/files`: buckets, a bucket's files, search, sort, upload, download and deletion; `useFiles.ts` reads the list and drops the answers of former requests
 - `src/functions`: edge functions, one panel per tab; `sourceFiles.ts` says which ones Studio may deploy, with the same rule as the CLI's `internal/functions/source.go`; their calls are in `src/api/functions.ts`
 - `src/test-support`: fake `fetch`, the test API client, test tables, and how a test types in the SQL editor (`editor.ts`)
 - `server/`: Go server of the published image (`Dockerfile`): serves `dist/` with security headers, `/healthz` and `/readyz`, and `index.html` at every screen address; standard library only, so it needs no `vendor/`

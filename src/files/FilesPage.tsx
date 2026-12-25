@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useState, type SubmitEvent } from 'react';
 
-import { errorMessage, type ApiClient, type BucketSettings } from '../api/client';
+import { errorMessage, type ApiClient, type BucketSettings, type ObjectOrder } from '../api/client';
 import type { Bucket, StoredObject } from '../api/schemas';
 import { BucketSettingsPanel, SettingsFields } from './BucketSettingsForm';
 import { emptySettingsText, parseSettings, type SettingsText } from './bucketSettings';
+import { FileSortHeader } from './FileSortHeader';
 import { saveWithLink } from './saveWithLink';
 import { formatSize } from './formatSize';
-
-/** Files per page of a bucket. */
-export const filesPerPage = 100;
+import { firstFiles, useFiles, type FileQuery } from './useFiles';
 
 interface FilesPageProps {
   readonly client: ApiClient;
@@ -153,33 +152,33 @@ interface BucketFilesProps {
   readonly saveFile: (contents: Blob, name: string) => void;
 }
 
-/** Files of one bucket, a page at a time, with upload, download and delete. */
+/** Files of one bucket, searched, sorted, a page at a time, with upload, download and delete. */
 function BucketFiles({ client, bucket, saveFile }: BucketFilesProps) {
-  const [files, setFiles] = useState<StoredObject[] | null>(null);
-  const [prefix, setPrefix] = useState('');
-  const [offset, setOffset] = useState(0);
+  const [query, setQuery] = useState(firstFiles);
+  const { shown, next, error, loading, reload } = useFiles(client, bucket.id, query);
   const [folder, setFolder] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  /** Why the last upload, download or deletion failed. */
+  const [actionError, setActionError] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    try {
-      setFiles(await client.listObjects(bucket.id, { prefix, limit: filesPerPage, offset }));
-      setError(null);
-    } catch (caught) {
-      setError(errorMessage(caught));
-    }
-  }, [client, bucket, prefix, offset]);
+  /** Shows other files: a deletion waiting for its confirmation does not follow. */
+  function show(changes: Partial<FileQuery>) {
+    // Another list starts at its first page, unless changes say which page.
+    setQuery({ ...query, starts: [], ...changes });
+    setPendingDelete(null);
+    setActionError(null);
+  }
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  function sortBy({ sort, direction }: ObjectOrder) {
+    show({ sort, direction });
+  }
 
   async function upload(selection: FileList | null) {
     const file = selection?.[0];
     if (file === undefined) {
       return;
     }
+    setActionError(null);
     const cleanFolder = folder.replace(/^\/+|\/+$/g, '');
     try {
       await client.uploadObject(
@@ -187,30 +186,33 @@ function BucketFiles({ client, bucket, saveFile }: BucketFilesProps) {
         cleanFolder === '' ? file.name : `${cleanFolder}/${file.name}`,
         file,
       );
-      await load();
+      reload();
     } catch (caught) {
-      setError(errorMessage(caught));
+      setActionError(errorMessage(caught));
     }
   }
 
   async function download(file: StoredObject) {
+    setActionError(null);
     try {
       saveFile(
         await client.downloadObject(bucket.id, file.name),
         file.name.split('/').pop() ?? file.name,
       );
     } catch (caught) {
-      setError(errorMessage(caught));
+      setActionError(errorMessage(caught));
     }
   }
 
   async function confirmDelete(file: StoredObject) {
+    setActionError(null);
     try {
       await client.deleteObject(bucket.id, file.name);
-      setPendingDelete(null);
-      await load();
+      // Another file may be waiting for its confirmation by now.
+      setPendingDelete((pending) => (pending === file.name ? null : pending));
+      reload();
     } catch (caught) {
-      setError(errorMessage(caught));
+      setActionError(errorMessage(caught));
     }
   }
 
@@ -225,10 +227,20 @@ function BucketFiles({ client, bucket, saveFile }: BucketFilesProps) {
           Filter by name prefix{' '}
           <input
             type="search"
-            value={prefix}
+            value={query.prefix}
             onChange={(event) => {
-              setPrefix(event.target.value);
-              setOffset(0);
+              show({ prefix: event.target.value });
+            }}
+          />
+        </label>
+        <label>
+          Search in names{' '}
+          <input
+            type="search"
+            value={query.search}
+            title="Finds the text after the name prefix, whatever its case"
+            onChange={(event) => {
+              show({ search: event.target.value });
             }}
           />
         </label>
@@ -256,25 +268,32 @@ function BucketFiles({ client, bucket, saveFile }: BucketFilesProps) {
         </label>
       </header>
 
+      {actionError !== null && <p role="alert">{actionError}</p>}
       {error !== null && <p role="alert">{error}</p>}
 
-      {files === null ? (
-        <p>Loading files…</p>
+      {shown === null ? (
+        loading && <p>Loading files…</p>
       ) : (
         <>
-          <div className="grid">
+          <div className="grid" aria-busy={loading}>
             <table>
               <thead>
                 <tr>
-                  <th scope="col">Name</th>
-                  <th scope="col">Size</th>
+                  <FileSortHeader by="name" order={query} onSort={sortBy}>
+                    Name
+                  </FileSortHeader>
+                  <FileSortHeader by="size" order={query} onSort={sortBy}>
+                    Size
+                  </FileSortHeader>
                   <th scope="col">Type</th>
-                  <th scope="col">Modified</th>
+                  <FileSortHeader by="updated_at" order={query} onSort={sortBy}>
+                    Modified
+                  </FileSortHeader>
                   <th scope="col">Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {files.map((file) => (
+                {shown.objects.map((file) => (
                   <tr key={file.name}>
                     <td>{file.name}</td>
                     <td>{formatSize(file.size)}</td>
@@ -318,23 +337,27 @@ function BucketFiles({ client, bucket, saveFile }: BucketFilesProps) {
               </tbody>
             </table>
           </div>
-          {files.length === 0 && <p>No files.</p>}
+          {shown.objects.length === 0 && !loading && error === null && (
+            <p>{query.prefix + query.search === '' ? 'No files.' : 'No matching files.'}</p>
+          )}
           <nav className="pages" aria-label="File pages">
             <button
               type="button"
-              disabled={offset === 0}
+              disabled={query.starts.length === 0 || loading}
               onClick={() => {
-                setOffset(Math.max(0, offset - filesPerPage));
+                show({ starts: query.starts.slice(0, -1) });
               }}
             >
               Previous
             </button>
+            <span>{loading ? 'Loading…' : `Page ${String(query.starts.length + 1)}`}</span>
             <button
               type="button"
-              // A full page may have a next one; a shorter page is the last.
-              disabled={files.length < filesPerPage}
+              disabled={next === null}
               onClick={() => {
-                setOffset(offset + filesPerPage);
+                if (next !== null) {
+                  show({ starts: [...query.starts, next] });
+                }
               }}
             >
               Next

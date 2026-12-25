@@ -10,6 +10,7 @@ import { z } from 'zod';
 import {
   bucketSchema,
   errorBodySchema,
+  objectPageSchema,
   policiesResponseSchema,
   queryResponseSchema,
   rowsSchema,
@@ -19,6 +20,7 @@ import {
   userSchema,
   usersResponseSchema,
   type Bucket,
+  type ObjectPage,
   type Policy,
   type QueryResult,
   type Row,
@@ -101,12 +103,24 @@ export interface UserSearch {
   readonly email: string;
 }
 
+/** What the storage service sorts files by. */
+export type ObjectSort = 'name' | 'size' | 'created_at' | 'updated_at';
+
+/** An order of files; those with the same size or date go by name, in the same direction. */
+export interface ObjectOrder {
+  readonly sort: ObjectSort;
+  readonly direction: 'asc' | 'desc';
+}
+
 /** Options of a page of files in a bucket. */
-export interface ObjectSearch {
+export interface ObjectSearch extends ObjectOrder {
   /** Keeps the files whose name starts with this text. */
   readonly prefix: string;
+  /** Keeps the files whose name holds this text after the prefix, whatever its case. */
+  readonly search: string;
   readonly limit: number;
-  readonly offset: number;
+  /** The `next_after` of the previous page of the same list; null for the first page. */
+  readonly after: string | null;
 }
 
 /** Calls Studio needs, bound to one project. */
@@ -130,7 +144,7 @@ export interface ApiClient {
   /** Replaces the bucket's visibility and limits; a null limit removes it. */
   updateBucket(id: string, settings: BucketSettings): Promise<Bucket>;
   deleteBucket(id: string): Promise<void>;
-  listObjects(bucket: string, search: ObjectSearch): Promise<StoredObject[]>;
+  listObjects(bucket: string, search: ObjectSearch, signal?: AbortSignal): Promise<ObjectPage>;
   /** Uploads a file; an existing file of the same name is not replaced. */
   uploadObject(bucket: string, name: string, file: Blob): Promise<StoredObject>;
   downloadObject(bucket: string, name: string): Promise<Blob>;
@@ -340,18 +354,27 @@ export function createApiClient(transport: Transport): ApiClient {
     async deleteBucket(id) {
       await send('DELETE', `/storage/v1/bucket/${encodeURIComponent(id)}`);
     },
-    listObjects(bucket, search) {
+    listObjects(bucket, search, signal) {
       const parameters = new URLSearchParams({
+        sort: search.sort,
+        order: search.direction,
         limit: String(search.limit),
-        offset: String(search.offset),
       });
       if (search.prefix !== '') {
         parameters.set('prefix', search.prefix);
       }
+      if (search.search !== '') {
+        parameters.set('search', search.search);
+      }
+      if (search.after !== null) {
+        parameters.set('after', search.after);
+      }
       return call(
         'GET',
         `/storage/v1/list/${encodeURIComponent(bucket)}?${parameters.toString()}`,
-        z.array(storedObjectSchema),
+        objectPageSchema,
+        undefined,
+        signal,
       );
     },
     async uploadObject(bucket, name, file) {
