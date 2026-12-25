@@ -21,8 +21,8 @@ Its project screens are also those of the cloud console: this repository publish
 - `src/routing`: screens and their paths (`/tables/<schema>/<table>`, `/sql`, `/schema`, `/users`, `/policies`, `/files`, `/functions/<name>`), relative to the host's base path; a table's query holds its filters, sort and page
 - `src/api`: HTTP client for the gateway (`client.ts`), the transport a host gives it (`transport.ts`) and zod schemas of the responses (`schemas.ts`). Studio does not use the `@baseveo/baseveo-js` SDK yet: it is not published on npm, and CI only has this repo.
 - `src/app`: the self-hosted host, built into the image: settings read from `/api/config`, the same-origin transport, top bar, location from the browser's history
-- `src/tables`: table list, grid and its rows (`useRows.ts` drops the answers that are no longer the current request's), filters, sort and page in the address and in the rest query (`rowQuery.ts`), row form, value conversions (`rowValues.ts`), the edits that wait to be saved (`changes.ts`, `useChanges.ts`), export (`rowExport.ts`), import (`csv.ts`, `rowImport.ts`)
-- `src/database`: the SQL that Studio writes; `sql.ts` is the only place that quotes names, and values travel as parameters
+- `src/tables`: table list, grid and its rows (`useRows.ts` drops the answers that are no longer the current request's), filters, sort and page in the address and in the rest query (`rowQuery.ts`), row form, value conversions (`rowValues.ts`), the edits that wait to be saved (`changes.ts`, `useChanges.ts`), export (`rowExport.ts`), import (`csv.ts`, `rowImport.ts`), the forms that create and change tables (`TableCreate.tsx`, `TableStructure.tsx`), whose SQL always goes through `SqlReview.tsx`
+- `src/database`: the SQL that Studio writes; `sql.ts` is the only place that quotes names, and the values of rows travel as parameters; `tableSql.ts` writes the changes of structure, where types, defaults and conditions are the user's own SQL
 - `src/sql`: SQL editor and result display
 - `src/users`: paginated account list, search by email, creation and deletion
 - `src/schema`: schema view; `schemaLayout.ts` places the tables and draws the references with fixed sizes, without measuring the page
@@ -37,7 +37,7 @@ Its project screens are also those of the cloud console: this repository publish
 - The `service_role` key never reaches the browser: the image's server adds it to the routes it forwards, and only to those (`forwardedPrefixes` in `server/proxy.go`). That server refuses cross-site requests and unknown host names, since it asks for no password.
 - A project screen works the same in both hosts: it depends on no cloud-only service, and it saves nothing about the project outside the project's database, except per-browser state in `localStorage`.
 - A row is edited or deleted by its primary key only; without a primary key, the table is read-only.
-- A deletion (row, user, file, bucket) asks for confirmation.
+- A deletion (row, user, file, bucket) asks for confirmation. A change of structure shows its SQL first, and asks for the table's name when it deletes or converts values.
 - What a function wrote or answered is shown as text, never as HTML, and the server gives its answers a `sandbox` policy. The value of a secret is never in the state of a component.
 - The interface is in English.
 

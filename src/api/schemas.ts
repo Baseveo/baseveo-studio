@@ -15,6 +15,14 @@ export const columnSchema = z.object({
   generated: z.boolean(),
 });
 
+const referentialActionSchema = z.enum([
+  'no action',
+  'restrict',
+  'cascade',
+  'set null',
+  'set default',
+]);
+
 /** A reference from columns of a table to the key of another table, maybe in another schema. */
 export const foreignKeySchema = z.object({
   name: z.string(),
@@ -22,6 +30,15 @@ export const foreignKeySchema = z.object({
   referenced_schema: z.string(),
   referenced_table: z.string(),
   referenced_columns: z.array(z.string()),
+  on_update: referentialActionSchema.default('no action'),
+  on_delete: referentialActionSchema.default('no action'),
+});
+
+/** A key or a condition of a table, as Postgres writes it. */
+export const constraintSchema = z.object({
+  name: z.string(),
+  type: z.enum(['primary_key', 'foreign_key', 'unique', 'check', 'exclusion']),
+  definition: z.string(),
 });
 
 /** A table or view of a schema, as the meta service describes it. */
@@ -32,8 +49,14 @@ export const tableSchema = z.object({
   estimated_rows: z.number().nullable(),
   primary_key: z.array(z.string()),
   columns: z.array(columnSchema),
-  // A meta service older than Studio's schema view does not send them.
+  // An older meta service does not send these.
   foreign_keys: z.array(foreignKeySchema).default([]),
+  unique_constraints: z
+    .array(z.object({ name: z.string(), columns: z.array(z.string()) }))
+    .default([]),
+  constraints: z.array(constraintSchema).default([]),
+  /** Whether Realtime broadcasts its changes. */
+  realtime: z.boolean().default(false),
 });
 
 /** Body of GET /meta/v1/schemas/{schema}/tables. */
@@ -117,6 +140,10 @@ export const storedObjectSchema = z.object({
 export type Column = z.infer<typeof columnSchema>;
 /** A reference from columns of a table to another table's key. */
 export type ForeignKey = z.infer<typeof foreignKeySchema>;
+/** What happens to a reference when the key it names changes or goes away. */
+export type ReferentialAction = z.infer<typeof referentialActionSchema>;
+/** A key or a condition of a table. */
+export type Constraint = z.infer<typeof constraintSchema>;
 /** A table or view of a schema. */
 export type Table = z.infer<typeof tableSchema>;
 /** A row level security policy. */

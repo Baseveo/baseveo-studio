@@ -66,11 +66,6 @@ export function replacePolicySql(schema: string, original: Policy, draft: Policy
   return `${dropPolicySql(schema, original)}\n${createPolicySql(schema, original.table, draft)}`;
 }
 
-/** Turns row level security on or off for schema.table. */
-export function rowLevelSecuritySql(schema: string, table: string, enabled: boolean): string {
-  return `alter table ${qualifiedName(schema, table)} ${enabled ? 'enable' : 'disable'} row level security;`;
-}
-
 /** The draft that edits policy. */
 export function draftOf(policy: Policy): PolicyDraft {
   return {

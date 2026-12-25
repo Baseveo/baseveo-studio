@@ -23,6 +23,8 @@ const tasks: Table = {
       referenced_schema: 'public',
       referenced_table: 'projects',
       referenced_columns: ['id'],
+      on_update: 'no action',
+      on_delete: 'no action',
     },
     {
       name: 'tasks_owner_fkey',
@@ -30,6 +32,8 @@ const tasks: Table = {
       referenced_schema: 'auth',
       referenced_table: 'users',
       referenced_columns: ['id'],
+      on_update: 'no action',
+      on_delete: 'no action',
     },
   ],
 };

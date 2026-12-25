@@ -16,7 +16,7 @@ const kindLabels = {
 /** Tables and views of the schema, to pick the one to open. */
 export function TableList({ tables, selectedName, onSelect }: TableListProps) {
   if (tables.length === 0) {
-    return <p>No tables. Create one from the SQL editor or a migration.</p>;
+    return <p>No tables yet.</p>;
   }
   return (
     <nav aria-label="Tables">

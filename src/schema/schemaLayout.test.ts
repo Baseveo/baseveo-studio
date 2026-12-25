@@ -9,6 +9,8 @@ function reference(columns: string[], table: string, schema = 'public'): Foreign
     referenced_schema: schema,
     referenced_table: table,
     referenced_columns: ['id'],
+    on_update: 'no action',
+    on_delete: 'no action',
   };
 }
 

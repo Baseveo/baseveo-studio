@@ -48,6 +48,10 @@ export function Studio({ transport, schema, location, topBar, hostLinks = [] }: 
           <TablesPage
             key={guarded.departures}
             onUnsaved={guarded.setUnsaved}
+            policiesHref={location.href('/policies')}
+            onOpenPolicies={() => {
+              location.navigate('/policies');
+            }}
             client={client}
             schema={schema}
             selectedName={route.table}

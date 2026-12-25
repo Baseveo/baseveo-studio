@@ -22,6 +22,9 @@ function table(overrides: Partial<Table> = {}): Table {
     primary_key: ['id'],
     columns: [column('id', 'bigint'), column('title')],
     foreign_keys: [],
+    unique_constraints: [],
+    constraints: [],
+    realtime: false,
     ...overrides,
   };
 }
