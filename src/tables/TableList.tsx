@@ -1,3 +1,4 @@
+import { Table2 } from 'lucide-react';
 import type { Table } from '../api/schemas';
 
 interface TableListProps {
@@ -32,6 +33,7 @@ export function TableList({ tables, selectedName, onSelect }: TableListProps) {
                   onSelect(table.name);
                 }}
               >
+                <Table2 aria-hidden="true" size={15} />
                 {table.name}
                 {kind !== null && <small> ({kind})</small>}
               </button>

@@ -1,3 +1,4 @@
+import { Table2, Plus, Download, Upload, Columns3, Rows3 } from 'lucide-react';
 import { useState } from 'react';
 
 import type { ApiClient } from '../api/client';
@@ -66,6 +67,7 @@ export function TableView({
 }: TableViewProps) {
   const { shown, error, loading, reload } = useRows(client, table, query);
   const { changes, failure, notice, saving, setChanges, save } = useChanges(client, schema, table);
+  const [compact, setCompact] = useState(false);
   const [panel, setPanel] = useState<Panel | null>(null);
   const [importing, setImporting] = useState(false);
   const busy = saving || importing;
@@ -145,9 +147,26 @@ export function TableView({
 
   const rowsLabel = selected.size === 1 ? '1 row' : `${String(selected.size)} rows`;
   return (
-    <section aria-label={`Table ${table.name}`}>
+    <section
+      className={compact ? 'table-view compact' : 'table-view'}
+      aria-label={`Table ${table.name}`}
+    >
       <header className="table-header">
-        <h2>{table.name}</h2>
+        <h2>
+          <Table2 size={21} aria-hidden="true" />
+          {table.name}
+        </h2>
+        <button
+          type="button"
+          aria-label="Compact rows"
+          title="Compact rows"
+          aria-pressed={compact}
+          onClick={() => {
+            setCompact(!compact);
+          }}
+        >
+          <Rows3 size={16} aria-hidden="true" />
+        </button>
         {table.kind === 'table' && !table.row_level_security && (
           <p className="warning">
             RLS disabled: any key with privileges on this table sees all its rows.
@@ -156,6 +175,7 @@ export function TableView({
         {editable ? (
           <button
             type="button"
+            className="insert-row"
             disabled={busy}
             onClick={() => {
               setPanel({
@@ -166,7 +186,7 @@ export function TableView({
               setInserted(inserted + 1);
             }}
           >
-            Add row
+            <Plus size={16} aria-hidden="true" /> Add row
           </button>
         ) : (
           <p>Read only: only tables with a primary key can be edited here.</p>
@@ -179,7 +199,7 @@ export function TableView({
               setPanel({ kind: 'import' });
             }}
           >
-            Import
+            <Upload size={15} aria-hidden="true" /> Import
           </button>
         )}
         <button
@@ -189,7 +209,7 @@ export function TableView({
             setPanel({ kind: 'export' });
           }}
         >
-          Export
+          <Download size={15} aria-hidden="true" /> Export
         </button>
         {table.kind === 'table' && (
           <button
@@ -200,7 +220,7 @@ export function TableView({
               setPanel({ kind: 'structure' });
             }}
           >
-            Structure
+            <Columns3 size={15} aria-hidden="true" /> Structure
           </button>
         )}
         {editable && selected.size > 0 && !confirmingDelete && (

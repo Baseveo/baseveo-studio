@@ -82,7 +82,10 @@ describe('TableView', () => {
         ],
       },
     ]);
-    expect(fake.calls.filter(({ method }) => method === 'GET')).toHaveLength(2);
+    // Reload is triggered by an effect after the change bar disappears.
+    await waitFor(() => {
+      expect(fake.calls.filter(({ method }) => method === 'GET')).toHaveLength(2);
+    });
   });
 
   it('keeps the changes and shows the one the database refused', async () => {

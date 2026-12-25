@@ -1,3 +1,4 @@
+import { ListFilter } from 'lucide-react';
 import { useState, type SubmitEvent } from 'react';
 
 import type { Column } from '../api/schemas';
@@ -163,6 +164,7 @@ export function FilterBar({ columns, filters, error, onChange }: FilterBarProps)
       })}
       <div className="actions">
         <button type="button" onClick={addLine}>
+          <ListFilter size={15} aria-hidden="true" />
           Filter
         </button>
         {lines.length > 0 && (
