@@ -1,6 +1,6 @@
 /**
  * Calls of the edge functions' administration, under /functions/v1/admin, and of the functions
- * themselves, to try them. The contract is functions.md in Baseveo/baseveo-docs.
+ * themselves, to try them. The contract is functions.md in Baseveo/baseveo-functions.
  * @module
  */
 import { z } from 'zod';
