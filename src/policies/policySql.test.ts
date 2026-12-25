@@ -4,7 +4,6 @@ import {
   createPolicySql,
   ownerColumn,
   replacePolicySql,
-  rowLevelSecuritySql,
   templatesFor,
   type PolicyDraft,
 } from './policySql';
@@ -83,17 +82,6 @@ describe('replacePolicySql', () => {
 
     expect(sql.split('\n')[0]).toBe('drop policy "old name" on "public"."todos";');
     expect(sql).toContain('create policy "read own todos"');
-  });
-});
-
-describe('rowLevelSecuritySql', () => {
-  it('turns row level security on and off', () => {
-    expect(rowLevelSecuritySql('public', 'todos', true)).toBe(
-      'alter table "public"."todos" enable row level security;',
-    );
-    expect(rowLevelSecuritySql('public', 'todos', false)).toBe(
-      'alter table "public"."todos" disable row level security;',
-    );
   });
 });
 

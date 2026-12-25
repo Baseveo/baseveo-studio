@@ -30,4 +30,7 @@ export const todosTable: Table = {
     column('done', 'boolean'),
   ],
   foreign_keys: [],
+  unique_constraints: [],
+  constraints: [{ name: 'todos_pkey', type: 'primary_key', definition: 'PRIMARY KEY (id)' }],
+  realtime: false,
 };

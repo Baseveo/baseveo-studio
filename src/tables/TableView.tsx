@@ -20,6 +20,7 @@ import {
   type FormFields,
 } from './rowValues';
 import { SidePanel } from './SidePanel';
+import { TableStructure } from './TableStructure';
 import { changesLabel, useChanges } from './useChanges';
 import { useUnsaved } from './useUnsaved';
 import { useRows, type ShownRows } from './useRows';
@@ -33,14 +34,20 @@ interface TableViewProps {
   readonly onQueryChange: (query: RowQuery) => void;
   /** Hears whether edits wait to be saved, which leaving the table would lose. */
   readonly onUnsaved: (unsaved: boolean) => void;
+  /**
+   * Hears that the structure changed, and the name the table has now, null once dropped; resolves
+   * to what then went wrong, or null.
+   */
+  readonly onStructureChanged: (name: string | null) => Promise<string | null>;
 }
 
-/** The panel open: a new row, maybe already waiting, a row of the table, or a file. */
+/** The panel open: a new row, maybe already waiting, a row of the table, a file or the structure. */
 type Panel =
   | { readonly kind: 'insert'; readonly id: string; readonly fields: FormFields }
   | { readonly kind: 'update'; readonly row: Row }
   | { readonly kind: 'export' }
-  | { readonly kind: 'import' };
+  | { readonly kind: 'import' }
+  | { readonly kind: 'structure' };
 
 const nothingSelected: ReadonlySet<string> = new Set();
 
@@ -55,6 +62,7 @@ export function TableView({
   query,
   onQueryChange,
   onUnsaved,
+  onStructureChanged,
 }: TableViewProps) {
   const { shown, error, loading, reload } = useRows(client, table, query);
   const { changes, failure, notice, saving, setChanges, save } = useChanges(client, schema, table);
@@ -183,6 +191,18 @@ export function TableView({
         >
           Export
         </button>
+        {table.kind === 'table' && (
+          <button
+            type="button"
+            disabled={busy || changes.length > 0}
+            title={changes.length > 0 ? 'Save or discard the changes first' : undefined}
+            onClick={() => {
+              setPanel({ kind: 'structure' });
+            }}
+          >
+            Structure
+          </button>
+        )}
         {editable && selected.size > 0 && !confirmingDelete && (
           <button
             type="button"
@@ -276,6 +296,15 @@ export function TableView({
           query={query}
           selectedRows={selectedRows}
           unsaved={changes.length > 0}
+          onClose={closePanel}
+        />
+      )}
+      {panel?.kind === 'structure' && (
+        <TableStructure
+          client={client}
+          schema={schema}
+          table={table}
+          onChanged={onStructureChanged}
           onClose={closePanel}
         />
       )}

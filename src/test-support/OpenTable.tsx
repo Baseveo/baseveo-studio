@@ -27,6 +27,7 @@ export function OpenTable({ client, table, onUnsaved = () => undefined }: OpenTa
       query={query}
       onQueryChange={setQuery}
       onUnsaved={onUnsaved}
+      onStructureChanged={() => Promise.resolve(null)}
     />
   );
 }

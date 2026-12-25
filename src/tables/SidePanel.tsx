@@ -1,16 +1,22 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 
 interface SidePanelProps {
   readonly title: string;
+  /** Takes more of the screen, for content laid out in columns. */
+  readonly wide?: boolean;
   readonly onClose: () => void;
   readonly children: ReactNode;
 }
 
 /** A panel over the side of the screen; the rest of the screen stays in use. Escape closes it. */
-export function SidePanel({ title, onClose, children }: SidePanelProps) {
+export function SidePanel({ title, wide = false, onClose, children }: SidePanelProps) {
+  const panel = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === 'Escape' && !event.defaultPrevented) {
+      // Of two panels, the last one covers the other.
+      const onTop = [...document.querySelectorAll('.side-panel')].at(-1) === panel.current;
+      if (event.key === 'Escape' && !event.defaultPrevented && onTop) {
         onClose();
       }
     }
@@ -21,7 +27,12 @@ export function SidePanel({ title, onClose, children }: SidePanelProps) {
   }, [onClose]);
 
   return (
-    <div role="dialog" aria-label={title} className="side-panel">
+    <div
+      ref={panel}
+      role="dialog"
+      aria-label={title}
+      className={wide ? 'side-panel wide' : 'side-panel'}
+    >
       <header>
         <h3>{title}</h3>
         <button type="button" onClick={onClose}>

@@ -2,8 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { errorMessage, type ApiClient } from '../api/client';
 import type { Policy, Table } from '../api/schemas';
+import { rowLevelSecuritySql } from '../database/tableSql';
 import { PolicyEditor } from './PolicyEditor';
-import { dropPolicySql, rowLevelSecuritySql } from './policySql';
+import { dropPolicySql } from './policySql';
 
 interface PoliciesPageProps {
   readonly client: ApiClient;

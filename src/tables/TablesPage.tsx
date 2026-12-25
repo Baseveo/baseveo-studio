@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { errorMessage, type ApiClient } from '../api/client';
 import type { Table } from '../api/schemas';
 import { parseRowQuery, writeRowQuery } from './rowQuery';
+import { TableCreate } from './TableCreate';
 import { TableList } from './TableList';
 import { TableView } from './TableView';
 
@@ -13,8 +14,11 @@ interface TablesPageProps {
   readonly selectedName: string | null;
   /** The filters, sort and page of the table, as the URL writes them. */
   readonly query: string;
-  /** Opens a table, with the filters, sort and page of query. */
-  readonly onOpen: (name: string, query: string) => void;
+  /** Opens a table, or the first one for null, with the filters, sort and page of query. */
+  readonly onOpen: (name: string | null, query: string) => void;
+  /** The screen where policies are written, and how to go there. */
+  readonly policiesHref: string;
+  readonly onOpenPolicies: () => void;
   /** Hears which table has edits that are not saved, or null when none has. */
   readonly onUnsaved: (table: string | null) => void;
 }
@@ -26,10 +30,14 @@ export function TablesPage({
   selectedName,
   query,
   onOpen,
+  policiesHref,
+  onOpenPolicies,
   onUnsaved,
 }: TablesPageProps) {
   const [tables, setTables] = useState<Table[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+  const shown = useRef(true);
   const rowQuery = useMemo(() => parseRowQuery(query), [query]);
 
   useEffect(() => {
@@ -62,6 +70,31 @@ export function TablesPage({
     [onUnsaved, openedName],
   );
 
+  useEffect(() => {
+    shown.current = true;
+    return () => {
+      shown.current = false;
+    };
+  }, []);
+
+  /** Reads the tables again after a change to one of them, and opens it under the name it has now. */
+  async function structureChanged(name: string | null, previous: string | null) {
+    try {
+      const listed = await client.listTables(schema);
+      // The user may have gone to another screen in the meantime.
+      if (shown.current) {
+        setTables(listed);
+        setCreating(false);
+        if (name !== previous) {
+          onOpen(name, '');
+        }
+      }
+      return null;
+    } catch (caught) {
+      return `The SQL has run, but the tables could not be read again: ${errorMessage(caught)}`;
+    }
+  }
+
   if (error !== null) {
     return <p role="alert">{error}</p>;
   }
@@ -71,6 +104,14 @@ export function TablesPage({
   return (
     <div className="tables-page">
       <aside>
+        <button
+          type="button"
+          onClick={() => {
+            setCreating(true);
+          }}
+        >
+          New table
+        </button>
         <TableList
           tables={tables}
           selectedName={selected?.name ?? null}
@@ -93,8 +134,21 @@ export function TablesPage({
           table={selected}
           query={rowQuery}
           onUnsaved={reportUnsaved}
+          onStructureChanged={(name) => structureChanged(name, selected.name)}
           onQueryChange={(next) => {
             onOpen(selected.name, writeRowQuery(next));
+          }}
+        />
+      )}
+      {creating && (
+        <TableCreate
+          client={client}
+          schema={schema}
+          policiesHref={policiesHref}
+          onOpenPolicies={onOpenPolicies}
+          onCreated={(name) => structureChanged(name, null)}
+          onClose={() => {
+            setCreating(false);
           }}
         />
       )}

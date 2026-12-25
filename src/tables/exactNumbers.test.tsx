@@ -22,6 +22,9 @@ const paymentsTable: Table = {
     column('quantity', 'integer'),
   ],
   foreign_keys: [],
+  unique_constraints: [],
+  constraints: [],
+  realtime: false,
 };
 
 const rows = [
