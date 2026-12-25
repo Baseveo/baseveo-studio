@@ -27,6 +27,7 @@ import {
   type User,
   type UsersPage,
 } from './schemas';
+import type { Statement } from '../database/sql';
 import { filterParameter, type RowFilter, type SortKey } from '../tables/rowQuery';
 import { createFunctionsApi, type FunctionsApi } from './functions';
 import type { Transport } from './transport';
@@ -41,12 +42,20 @@ export class ApiError extends Error {
   readonly position: number | undefined;
   /** The precise case, such as `function_does_not_start`. */
   readonly reason: string | undefined;
+  /** Index of the statement that failed, in a batch; a check at the end of it has none. */
+  readonly statement: number | undefined;
 
   constructor(
     status: number,
     code: string,
     message: string,
-    details: { detail?: string; hint?: string; position?: number; reason?: string } = {},
+    details: {
+      detail?: string;
+      hint?: string;
+      position?: number;
+      reason?: string;
+      statement?: number;
+    } = {},
   ) {
     super(message);
     this.name = 'ApiError';
@@ -56,6 +65,7 @@ export class ApiError extends Error {
     this.hint = details.hint;
     this.position = details.position;
     this.reason = details.reason;
+    this.statement = details.statement;
   }
 }
 
@@ -77,9 +87,6 @@ export interface RowsRead {
   readonly rows: Row[];
   readonly total: number | null;
 }
-
-/** Values identifying one row: its primary key columns. */
-export type RowKey = Readonly<Record<string, unknown>>;
 
 /** Options of a page of users. */
 export interface UserSearch {
@@ -105,10 +112,12 @@ export interface ApiClient {
   listPolicies(schema: string): Promise<Policy[]>;
   /** Runs script; aborting signal closes the request, which makes Postgres stop the script. */
   runQuery(script: string, signal?: AbortSignal): Promise<QueryResult[]>;
+  /**
+   * Runs statements in one transaction, as the database owner: the first that fails cancels them
+   * all, and the error says which.
+   */
+  runStatements(statements: readonly Statement[]): Promise<QueryResult[]>;
   readRows(table: string, page: RowPage, signal?: AbortSignal): Promise<RowsRead>;
-  insertRow(table: string, values: Row): Promise<Row[]>;
-  updateRow(table: string, key: RowKey, values: Row): Promise<Row[]>;
-  deleteRow(table: string, key: RowKey): Promise<Row[]>;
   listUsers(search: UserSearch): Promise<UsersPage>;
   createUser(email: string, password: string): Promise<User>;
   deleteUser(id: string): Promise<void>;
@@ -227,14 +236,6 @@ export function createApiClient(transport: Transport): ApiClient {
     return parseAnswer(response, schema);
   }
 
-  function keyFilters(key: RowKey): URLSearchParams {
-    const parameters = new URLSearchParams();
-    for (const [column, value] of Object.entries(key)) {
-      parameters.set(column, value === null ? 'is.null' : `eq.${formatKeyValue(value)}`);
-    }
-    return parameters;
-  }
-
   const tablePath = (table: string) => `/rest/v1/${encodeURIComponent(table)}`;
   const objectPath = (bucket: string, name: string) =>
     `/storage/v1/object/${encodeURIComponent(bucket)}/${encodeObjectName(name)}`;
@@ -270,6 +271,10 @@ export function createApiClient(transport: Transport): ApiClient {
       );
       return body.results;
     },
+    async runStatements(statements) {
+      const body = await call('POST', '/meta/v1/query', queryResponseSchema, { statements });
+      return body.results;
+    },
     async readRows(table, page, signal) {
       const parameters = new URLSearchParams({
         limit: String(page.limit),
@@ -295,15 +300,6 @@ export function createApiClient(transport: Transport): ApiClient {
         rows: await parseAnswer(response, rowsSchema),
         total: totalOf(response.headers.get('Content-Range')),
       };
-    },
-    insertRow(table, values) {
-      return call('POST', tablePath(table), rowsSchema, values);
-    },
-    updateRow(table, key, values) {
-      return call('PATCH', `${tablePath(table)}?${keyFilters(key).toString()}`, rowsSchema, values);
-    },
-    deleteRow(table, key) {
-      return call('DELETE', `${tablePath(table)}?${keyFilters(key).toString()}`, rowsSchema);
     },
     listUsers(search) {
       const parameters = new URLSearchParams({
@@ -393,20 +389,28 @@ function encodeObjectName(name: string): string {
   return name.split('/').map(encodeURIComponent).join('/');
 }
 
-function formatKeyValue(value: unknown): string {
-  if (typeof value === 'string') {
-    return value;
-  }
-  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') {
-    return String(value);
-  }
-  return JSON.stringify(value);
-}
-
 /** Text to show the user for an error thrown by an ApiClient call. */
 export function errorMessage(error: unknown): string {
   if (error instanceof ApiError) {
     return [error.message, error.detail, error.hint].filter(Boolean).join(' ');
   }
   return 'Unexpected error.';
+}
+
+/** Failures of the meta service after which it is certain that nothing was saved. */
+const cancelledCodes: ReadonlySet<string> = new Set([
+  'statement_timeout',
+  'query_timeout',
+  'too_many_queries',
+]);
+
+/**
+ * Whether error leaves unknown what became of runStatements: the answer was lost on the way, and
+ * the database may have done the work.
+ */
+export function outcomeUnknown(error: unknown): boolean {
+  return !(
+    error instanceof ApiError &&
+    ((error.status >= 400 && error.status < 500) || cancelledCodes.has(error.code))
+  );
 }

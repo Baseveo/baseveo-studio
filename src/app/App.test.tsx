@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 import { fakeFetch } from '../test-support/fakeFetch';
 import { todosTable } from '../test-support/tables';
@@ -76,6 +76,70 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: 'notes' }));
 
     expect(window.location.pathname + window.location.search).toBe('/tables/public/notes');
+  });
+
+  describe('with edits that are not saved', () => {
+    async function editTodos() {
+      window.history.replaceState(null, '', '/tables/public/todos');
+      const fake = showApp({
+        'GET /api/meta/v1/schemas/public/tables': {
+          body: { tables: [todosTable, { ...todosTable, name: 'notes' }] },
+        },
+        'GET /api/rest/v1/todos': { body: [{ id: 1, title: 'milk', done: null }] },
+        'GET /api/rest/v1/notes': { body: [] },
+      });
+      fireEvent.doubleClick(await screen.findByText('milk'));
+      const input = screen.getByLabelText('Value of title');
+      fireEvent.change(input, { target: { value: 'oat milk' } });
+      fireEvent.keyDown(input, { key: 'Enter' });
+      return fake;
+    }
+
+    it('asks before leaving the table, and stays', async () => {
+      await editTodos();
+
+      fireEvent.click(screen.getByRole('button', { name: 'notes' }));
+      expect(screen.getByRole('alertdialog')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Stay' }));
+
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(window.location.pathname).toBe('/tables/public/todos');
+      expect(screen.getByText('oat milk')).toBeTruthy();
+    });
+
+    it('asks too when the browser goes back to another screen, and leaves', async () => {
+      await editTodos();
+
+      act(() => {
+        window.history.replaceState(null, '', '/users');
+        window.dispatchEvent(new PopStateEvent('popstate'));
+      });
+      expect(screen.getByText('oat milk')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Leave without saving' }));
+
+      expect(screen.queryByText('oat milk')).toBeNull();
+      expect(screen.getByRole('link', { name: 'Users' }).getAttribute('aria-current')).toBe('page');
+    });
+
+    it('drops them when the table that opens is the same one', async () => {
+      await editTodos();
+
+      fireEvent.click(screen.getByRole('link', { name: 'Table editor' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Leave without saving' }));
+
+      expect(await screen.findByText('milk')).toBeTruthy();
+      expect(screen.queryByRole('group', { name: 'Unsaved changes' })).toBeNull();
+    });
+
+    it('keeps them while the rows are sorted', async () => {
+      await editTodos();
+
+      fireEvent.click(screen.getByRole('button', { name: /^title/ }));
+
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      await screen.findByText('Rows 1–1');
+      expect(screen.getByText('oat milk')).toBeTruthy();
+    });
   });
 
   it('gives each screen its address', async () => {

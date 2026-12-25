@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { errorMessage, type ApiClient } from '../api/client';
 import type { Table } from '../api/schemas';
@@ -15,10 +15,19 @@ interface TablesPageProps {
   readonly query: string;
   /** Opens a table, with the filters, sort and page of query. */
   readonly onOpen: (name: string, query: string) => void;
+  /** Hears which table has edits that are not saved, or null when none has. */
+  readonly onUnsaved: (table: string | null) => void;
 }
 
 /** Table editor: the tables of the schema beside the rows of the selected one. */
-export function TablesPage({ client, schema, selectedName, query, onOpen }: TablesPageProps) {
+export function TablesPage({
+  client,
+  schema,
+  selectedName,
+  query,
+  onOpen,
+  onUnsaved,
+}: TablesPageProps) {
   const [tables, setTables] = useState<Table[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const rowQuery = useMemo(() => parseRowQuery(query), [query]);
@@ -43,14 +52,22 @@ export function TablesPage({ client, schema, selectedName, query, onOpen }: Tabl
     };
   }, [client, schema]);
 
+  const selected =
+    selectedName === null ? tables?.[0] : tables?.find((table) => table.name === selectedName);
+  const openedName = selected?.name ?? null;
+  const reportUnsaved = useCallback(
+    (unsaved: boolean) => {
+      onUnsaved(unsaved ? openedName : null);
+    },
+    [onUnsaved, openedName],
+  );
+
   if (error !== null) {
     return <p role="alert">{error}</p>;
   }
   if (tables === null) {
     return <p>Loading tables…</p>;
   }
-  const selected =
-    selectedName === null ? tables[0] : tables.find((table) => table.name === selectedName);
   return (
     <div className="tables-page">
       <aside>
@@ -72,8 +89,10 @@ export function TablesPage({ client, schema, selectedName, query, onOpen }: Tabl
         <TableView
           key={selected.name}
           client={client}
+          schema={schema}
           table={selected}
           query={rowQuery}
+          onUnsaved={reportUnsaved}
           onQueryChange={(next) => {
             onOpen(selected.name, writeRowQuery(next));
           }}

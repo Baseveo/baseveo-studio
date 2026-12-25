@@ -4,6 +4,7 @@
  * @module
  */
 import type { Column, Policy } from '../api/schemas';
+import { qualifiedName, quoteIdentifier } from '../database/sql';
 
 /** A command a policy applies to. */
 export type PolicyCommand = Policy['command'];
@@ -29,15 +30,6 @@ export function clausesOf(command: PolicyCommand): { using: boolean; withCheck: 
   };
 }
 
-/** Quotes a name for SQL, so that any name, mixed case and quotes included, stays one name. */
-export function quoteIdentifier(name: string): string {
-  return `"${name.replaceAll('"', '""')}"`;
-}
-
-function tableName(schema: string, table: string): string {
-  return `${quoteIdentifier(schema)}.${quoteIdentifier(table)}`;
-}
-
 function roleList(roles: readonly string[]): string {
   // PUBLIC is a keyword, not a role: quoted, it would name a role called "public".
   return roles.map((role) => (role === 'public' ? 'public' : quoteIdentifier(role))).join(', ');
@@ -47,7 +39,7 @@ function roleList(roles: readonly string[]): string {
 export function createPolicySql(schema: string, table: string, draft: PolicyDraft): string {
   const clauses = clausesOf(draft.command);
   const lines = [
-    `create policy ${quoteIdentifier(draft.name)} on ${tableName(schema, table)}`,
+    `create policy ${quoteIdentifier(draft.name)} on ${qualifiedName(schema, table)}`,
     `  as ${draft.permissive ? 'permissive' : 'restrictive'}`,
     `  for ${draft.command.toLowerCase()}`,
     `  to ${roleList(draft.roles.length === 0 ? ['public'] : draft.roles)}`,
@@ -63,7 +55,7 @@ export function createPolicySql(schema: string, table: string, draft: PolicyDraf
 
 /** The DROP POLICY statement of policy. */
 export function dropPolicySql(schema: string, policy: Pick<Policy, 'name' | 'table'>): string {
-  return `drop policy ${quoteIdentifier(policy.name)} on ${tableName(schema, policy.table)};`;
+  return `drop policy ${quoteIdentifier(policy.name)} on ${qualifiedName(schema, policy.table)};`;
 }
 
 /**
@@ -76,7 +68,7 @@ export function replacePolicySql(schema: string, original: Policy, draft: Policy
 
 /** Turns row level security on or off for schema.table. */
 export function rowLevelSecuritySql(schema: string, table: string, enabled: boolean): string {
-  return `alter table ${tableName(schema, table)} ${enabled ? 'enable' : 'disable'} row level security;`;
+  return `alter table ${qualifiedName(schema, table)} ${enabled ? 'enable' : 'disable'} row level security;`;
 }
 
 /** The draft that edits policy. */

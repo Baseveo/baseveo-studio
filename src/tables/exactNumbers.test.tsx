@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 import type { Table } from '../api/schemas';
 import { SqlEditor } from '../sql/SqlEditor';
@@ -36,6 +36,12 @@ async function showPayments(routes: Parameters<typeof fakeFetch>[0]) {
   return fake;
 }
 
+/** The statements of the save, with their values. */
+function savedStatements(fake: ReturnType<typeof fakeFetch>) {
+  const call = fake.calls.find(({ method }) => method === 'POST');
+  return (call?.body as { statements: unknown } | undefined)?.statements;
+}
+
 function rowAt(index: number) {
   return within(screen.getAllByRole('row')[index + 1] as HTMLElement);
 }
@@ -47,7 +53,7 @@ describe('exact numbers in Studio', () => {
     const cells = [0, 1].map((index) =>
       rowAt(index)
         .getAllByRole('cell')
-        .slice(0, 3)
+        .slice(1, 4)
         .map((cell) => cell.textContent),
     );
     expect(cells).toEqual([
@@ -57,48 +63,64 @@ describe('exact numbers in Studio', () => {
   });
 
   it('edits only the row of a key beyond 2^53, not its neighbour', async () => {
-    const fake = await showPayments({ 'PATCH /rest/v1/payments': { body: [] } });
+    const fake = await showPayments({ 'POST /meta/v1/query': { body: { results: [] } } });
 
     fireEvent.click(rowAt(1).getByRole('button', { name: 'Edit' }));
     fireEvent.click(screen.getByLabelText('NULL (amount)'));
     fireEvent.change(screen.getByLabelText(/^amount/), { target: { value: '20.10' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Keep changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
-    await screen.findByRole('button', { name: 'Add row' });
-    const patch = fake.calls.find((call) => call.method === 'PATCH');
-    expect(patch?.url.searchParams.get('id')).toBe('eq.9007199254740993');
-    expect(patch?.body).toEqual({ amount: '20.10' });
+    await waitFor(() => {
+      expect(screen.queryByRole('group', { name: 'Unsaved changes' })).toBeNull();
+    });
+    expect(savedStatements(fake)).toEqual([
+      {
+        query: 'UPDATE "public"."payments" SET "amount" = $1 WHERE "id" = $2',
+        params: ['20.10', '9007199254740993'],
+      },
+    ]);
   });
 
   it('deletes only the row of a key beyond 2^53', async () => {
-    const fake = await showPayments({ 'DELETE /rest/v1/payments': { body: [] } });
+    const fake = await showPayments({ 'POST /meta/v1/query': { body: { results: [] } } });
 
-    fireEvent.click(rowAt(0).getByRole('button', { name: 'Delete' }));
-    fireEvent.click(rowAt(0).getByRole('button', { name: 'Confirm deletion' }));
+    fireEvent.click(rowAt(0).getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete 1 row' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm deletion of 1 row' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
-    await screen.findAllByRole('button', { name: 'Delete' });
-    expect(fake.calls.find((call) => call.method === 'DELETE')?.url.searchParams.get('id')).toBe(
-      'eq.9007199254740992',
-    );
+    await waitFor(() => {
+      expect(screen.queryByRole('group', { name: 'Unsaved changes' })).toBeNull();
+    });
+    expect(savedStatements(fake)).toEqual([
+      { query: 'DELETE FROM "public"."payments" WHERE "id" = $1', params: ['9007199254740992'] },
+    ]);
   });
 
   it('inserts the extremes and amounts as typed, for Postgres to convert', async () => {
-    const fake = await showPayments({ 'POST /rest/v1/payments': { body: [] } });
+    const fake = await showPayments({ 'POST /meta/v1/query': { body: { results: [] } } });
 
     fireEvent.click(screen.getByRole('button', { name: 'Add row' }));
-    fireEvent.change(screen.getByLabelText(/^id/), {
+    const form = within(screen.getByRole('form', { name: 'New row' }));
+    fireEvent.change(form.getByLabelText(/^id/), {
       target: { value: '-9223372036854775808' },
     });
-    fireEvent.change(screen.getByLabelText(/^amount/), { target: { value: '19.90' } });
-    fireEvent.change(screen.getByLabelText(/^quantity/), { target: { value: '3' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    fireEvent.change(form.getByLabelText(/^amount/), { target: { value: '19.90' } });
+    fireEvent.change(form.getByLabelText(/^quantity/), { target: { value: '3' } });
+    fireEvent.click(form.getByRole('button', { name: 'Add row' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
-    await screen.findByRole('button', { name: 'Add row' });
-    expect(fake.calls.find((call) => call.method === 'POST')?.body).toEqual({
-      id: '-9223372036854775808',
-      amount: '19.90',
-      quantity: '3',
+    await waitFor(() => {
+      expect(screen.queryByRole('group', { name: 'Unsaved changes' })).toBeNull();
     });
+    expect(savedStatements(fake)).toEqual([
+      {
+        query:
+          'INSERT INTO "public"."payments" ("id", "amount", "quantity") VALUES ($1, $2, $3) RETURNING *',
+        params: ['-9223372036854775808', '19.90', '3'],
+      },
+    ]);
   });
 
   it('shows SQL results with every digit', async () => {

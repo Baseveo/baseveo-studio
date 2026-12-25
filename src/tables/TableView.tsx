@@ -1,78 +1,131 @@
 import { useState } from 'react';
 
-import { errorMessage, type ApiClient } from '../api/client';
+import type { ApiClient } from '../api/client';
 import type { Row, Table } from '../api/schemas';
+import { queueDeletes, queueInsert, queueUpdate, undoChange, type RowChange } from './changes';
 import { FilterBar } from './FilterBar';
 import { Pager } from './Pager';
 import { RowForm } from './RowForm';
+import { gridRowId, RowGrid } from './RowGrid';
 import type { RowQuery } from './rowQuery';
 import {
   buildInsert,
   buildUpdate,
   canEditRows,
-  displayValue,
+  fieldsFromRow,
   formColumns,
   rowKey,
   type FormFields,
 } from './rowValues';
-import { SortHeader } from './SortHeader';
-import { useRows } from './useRows';
+import { SidePanel } from './SidePanel';
+import { changesLabel, useChanges } from './useChanges';
+import { useRows, type ShownRows } from './useRows';
 
 interface TableViewProps {
   readonly client: ApiClient;
+  readonly schema: string;
   readonly table: Table;
   /** The filters, sort and page shown. */
   readonly query: RowQuery;
   readonly onQueryChange: (query: RowQuery) => void;
+  /** Hears whether edits wait to be saved, which leaving the table would lose. */
+  readonly onUnsaved: (unsaved: boolean) => void;
 }
 
-type Editing = { mode: 'insert' } | { mode: 'edit'; row: Row } | null;
+/** The row in the panel: a new one, maybe already waiting, or one of the table. */
+type Editing =
+  | { readonly mode: 'insert'; readonly id: string; readonly fields: FormFields }
+  | { readonly mode: 'update'; readonly row: Row };
 
-/** Rows of one table, a page at a time, with insert, edit and delete when the table allows it. */
-export function TableView({ client, table, query, onQueryChange }: TableViewProps) {
-  const { shown, error: loadError, loading, reload } = useRows(client, table, query);
-  const [error, setError] = useState<string | null>(null);
-  const [editing, setEditing] = useState<Editing>(null);
-  const [pendingDelete, setPendingDelete] = useState<Row | null>(null);
+const nothingSelected: ReadonlySet<string> = new Set();
+
+/**
+ * Rows of one table, a page at a time. Edits wait on screen until they are saved together, when
+ * the table allows them.
+ */
+export function TableView({
+  client,
+  schema,
+  table,
+  query,
+  onQueryChange,
+  onUnsaved,
+}: TableViewProps) {
+  const { shown, error, loading, reload } = useRows(client, table, query);
+  const { changes, failure, notice, saving, setChanges, save } = useChanges(
+    client,
+    schema,
+    table,
+    onUnsaved,
+  );
+  const [editing, setEditing] = useState<Editing | null>(null);
+  const [inserted, setInserted] = useState(0);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  // A selection is of the rows on screen: other rows, or the same ones read again, start anew.
+  const [selection, setSelection] = useState<{ of: ShownRows; ids: ReadonlySet<string> } | null>(
+    null,
+  );
+  const selected = selection?.of === shown ? selection.ids : nothingSelected;
   const editable = canEditRows(table);
   const columns = formColumns(table);
 
-  async function save(fields: FormFields): Promise<string | null> {
-    if (editing === null) {
-      return null;
-    }
-    const conversion =
-      editing.mode === 'insert'
-        ? buildInsert(columns, fields)
-        : buildUpdate(columns, editing.row, fields);
+  function select(ids: ReadonlySet<string>) {
+    setSelection({ of: shown, ids });
+    setConfirmingDelete(false);
+  }
+
+  /** Row with the edits that wait. */
+  function withChanges(row: Row): Row {
+    const change = changes.find(({ id }) => id === gridRowId(table, row, 0));
+    return change?.kind === 'update' ? { ...row, ...change.values } : row;
+  }
+
+  function keepRow(row: Row, fields: FormFields): string | null {
+    const conversion = buildUpdate(columns, row, fields);
     if (!conversion.ok) {
       return conversion.error;
     }
-    try {
-      if (editing.mode === 'insert') {
-        await client.insertRow(table.name, conversion.values);
-      } else if (Object.keys(conversion.values).length > 0) {
-        await client.updateRow(table.name, rowKey(table, editing.row), conversion.values);
-      }
-    } catch (caught) {
-      return errorMessage(caught);
-    }
-    setEditing(null);
-    reload();
+    setChanges(queueUpdate(changes, rowKey(table, row), conversion.values));
     return null;
   }
 
-  async function confirmDelete(row: Row) {
-    try {
-      await client.deleteRow(table.name, rowKey(table, row));
-      setPendingDelete(null);
-      setError(null);
+  function keepPanel(fields: FormFields): string | null {
+    if (editing === null) {
+      return null;
+    }
+    let refusal: string | null = null;
+    if (editing.mode === 'update') {
+      refusal = keepRow(editing.row, fields);
+    } else {
+      const conversion = buildInsert(columns, fields);
+      if (conversion.ok) {
+        setChanges(queueInsert(changes, editing.id, conversion.values));
+      } else {
+        refusal = conversion.error;
+      }
+    }
+    if (refusal === null) {
+      setEditing(null);
+    }
+    return refusal;
+  }
+
+  function deleteSelected() {
+    const keys = shown.rows
+      .filter((row, index) => selected.has(gridRowId(table, row, index)))
+      .map((row) => rowKey(table, row));
+    setChanges(queueDeletes(changes, keys));
+    select(nothingSelected);
+  }
+
+  async function saveAll() {
+    if (await save()) {
+      setEditing(null);
       reload();
-    } catch (caught) {
-      setError(errorMessage(caught));
     }
   }
 
+  const rowsLabel = selected.size === 1 ? '1 row' : `${String(selected.size)} rows`;
   return (
     <section aria-label={`Table ${table.name}`}>
       <header className="table-header">
@@ -85,8 +138,14 @@ export function TableView({ client, table, query, onQueryChange }: TableViewProp
         {editable ? (
           <button
             type="button"
+            disabled={saving}
             onClick={() => {
-              setEditing({ mode: 'insert' });
+              setEditing({
+                mode: 'insert',
+                id: `new ${String(inserted)}`,
+                fields: fieldsFromRow(columns),
+              });
+              setInserted(inserted + 1);
             }}
           >
             Add row
@@ -94,110 +153,137 @@ export function TableView({ client, table, query, onQueryChange }: TableViewProp
         ) : (
           <p>Read only: only tables with a primary key can be edited here.</p>
         )}
+        {editable && selected.size > 0 && !confirmingDelete && (
+          <button
+            type="button"
+            className="danger"
+            disabled={saving}
+            onClick={() => {
+              setConfirmingDelete(true);
+            }}
+          >
+            Delete {rowsLabel}
+          </button>
+        )}
+        {editable && selected.size > 0 && confirmingDelete && (
+          <>
+            <button type="button" className="danger" disabled={saving} onClick={deleteSelected}>
+              Confirm deletion of {rowsLabel}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setConfirmingDelete(false);
+              }}
+            >
+              Keep
+            </button>
+          </>
+        )}
       </header>
-
-      {editing !== null && (
-        <RowForm
-          key={editing.mode === 'edit' ? JSON.stringify(rowKey(table, editing.row)) : 'insert'}
-          columns={columns}
-          row={editing.mode === 'edit' ? editing.row : undefined}
-          onSave={save}
-          onCancel={() => {
-            setEditing(null);
-          }}
-        />
-      )}
 
       <FilterBar
         columns={table.columns}
         filters={query.filters}
-        error={loadError}
+        error={error}
         onChange={(filters) => {
           onQueryChange({ ...query, filters, page: 1 });
         }}
       />
-      {error !== null && <p role="alert">{error}</p>}
 
-      <div className="grid">
-        <table>
-          <thead>
-            <tr>
-              {table.columns.map((column) => (
-                <SortHeader
-                  key={column.name}
-                  column={column}
-                  order={query.order}
-                  onSort={(order) => {
-                    onQueryChange({ ...query, order, page: 1 });
-                  }}
-                />
-              ))}
-              {editable && <th scope="col">Actions</th>}
-            </tr>
-          </thead>
-          <tbody>
-            {shown.rows.map((row, index) => {
-              // Without a primary key, two rows can be the same.
-              const key = editable ? JSON.stringify(rowKey(table, row)) : index;
-              return (
-                <tr key={key}>
-                  {table.columns.map((column) => {
-                    const value = row[column.name];
-                    return (
-                      <td key={column.name} className={value === null ? 'null' : undefined}>
-                        {value === null ? 'NULL' : displayValue(value)}
-                      </td>
-                    );
-                  })}
-                  {editable && (
-                    <td className="actions">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditing({ mode: 'edit', row });
-                        }}
-                      >
-                        Edit
-                      </button>
-                      {pendingDelete === row ? (
-                        <>
-                          <button
-                            type="button"
-                            className="danger"
-                            onClick={() => void confirmDelete(row)}
-                          >
-                            Confirm deletion
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setPendingDelete(null);
-                            }}
-                          >
-                            Keep
-                          </button>
-                        </>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setPendingDelete(row);
-                          }}
-                        >
-                          Delete
-                        </button>
-                      )}
-                    </td>
-                  )}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-        {!loading && shown.rows.length === 0 && loadError === null && <p>No rows.</p>}
-      </div>
+      {notice !== null && <p role="status">{notice}</p>}
+      {changes.length > 0 && (
+        <ChangeBar
+          changes={changes}
+          failure={failure?.message ?? null}
+          saving={saving}
+          onSave={() => void saveAll()}
+          onDiscard={() => {
+            setEditing(null);
+            setChanges([]);
+          }}
+        />
+      )}
 
+      <RowGrid
+        table={table}
+        rows={shown.rows}
+        settled={!loading && error === null}
+        order={query.order}
+        onSort={(order) => {
+          onQueryChange({ ...query, order, page: 1 });
+        }}
+        changes={changes}
+        failedId={failure?.changeId ?? null}
+        locked={saving}
+        selected={selected}
+        onSelect={select}
+        onEditCell={(row, column, field) =>
+          keepRow(row, { ...fieldsFromRow(columns, withChanges(row)), [column.name]: field })
+        }
+        onEditRow={(row) => {
+          setEditing({ mode: 'update', row });
+        }}
+        onEditInsert={(change) => {
+          setEditing({
+            mode: 'insert',
+            id: change.id,
+            fields: fieldsFromRow(columns, change.values),
+          });
+        }}
+        onUndo={(id) => {
+          setChanges(undoChange(changes, id));
+        }}
+      />
       <Pager shown={shown} query={query} loading={loading} onChange={onQueryChange} />
+
+      {editing !== null && !saving && (
+        <SidePanel
+          title={editing.mode === 'insert' ? `New row in ${table.name}` : `Row of ${table.name}`}
+          onClose={() => {
+            setEditing(null);
+          }}
+        >
+          <RowForm
+            key={editing.mode === 'insert' ? editing.id : gridRowId(table, editing.row, 0)}
+            columns={columns}
+            initial={
+              editing.mode === 'insert'
+                ? editing.fields
+                : fieldsFromRow(columns, withChanges(editing.row))
+            }
+            existing={editing.mode === 'update'}
+            onKeep={keepPanel}
+            onCancel={() => {
+              setEditing(null);
+            }}
+          />
+        </SidePanel>
+      )}
     </section>
+  );
+}
+
+interface ChangeBarProps {
+  readonly changes: readonly RowChange[];
+  readonly failure: string | null;
+  readonly saving: boolean;
+  readonly onSave: () => void;
+  readonly onDiscard: () => void;
+}
+
+/** How many edits wait, and the two ways to end them. */
+function ChangeBar({ changes, failure, saving, onSave, onDiscard }: ChangeBarProps) {
+  return (
+    <div role="group" aria-label="Unsaved changes" className="change-bar">
+      <strong>{changesLabel(changes)}</strong>
+      <button type="button" className="primary" disabled={saving} onClick={onSave}>
+        {saving ? 'Saving…' : 'Save changes'}
+      </button>
+      <button type="button" disabled={saving} onClick={onDiscard}>
+        Discard
+      </button>
+      {failure !== null && <p role="alert">{failure}</p>}
+    </div>
   );
 }

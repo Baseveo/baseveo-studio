@@ -76,6 +76,7 @@ export const errorBodySchema = z.object({
   hint: z.string().optional(),
   position: z.number().optional(),
   reason: z.string().optional(),
+  statement: z.number().optional(),
 });
 
 /** Rows sent back by the rest service: JSON objects keyed by column name. */

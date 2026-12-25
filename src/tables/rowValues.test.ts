@@ -58,12 +58,23 @@ describe('buildInsert', () => {
     expect(conversion).toEqual({ ok: true, values: { title: null } });
   });
 
-  it('parses JSON columns', () => {
+  it('sends a document as typed, with every digit of its numbers', () => {
     const conversion = buildInsert([column('tags', 'jsonb')], {
-      tags: { text: '["a"]', isNull: false },
+      tags: { text: '["a", 12345678901234567890]', isNull: false },
     });
 
-    expect(conversion).toEqual({ ok: true, values: { tags: ['a'] } });
+    expect(conversion).toEqual({ ok: true, values: { tags: '["a", 12345678901234567890]' } });
+  });
+
+  it('accepts an array as JSON or as Postgres writes it', () => {
+    const columns = [column('a', 'text[]'), column('b', 'integer[]')];
+
+    const conversion = buildInsert(columns, {
+      a: { text: '["x,y", null]', isNull: false },
+      b: { text: '{1,2}', isNull: false },
+    });
+
+    expect(conversion).toEqual({ ok: true, values: { a: '{"x,y",NULL}', b: '{1,2}' } });
   });
 
   it('reports invalid JSON with the column name', () => {
@@ -98,12 +109,18 @@ describe('buildUpdate', () => {
 
 describe('rowKey', () => {
   it('takes the primary key columns of the row', () => {
-    const key = rowKey(table({ primary_key: ['shop', 'id'] }), {
-      shop: 'paris',
-      id: 7,
-      title: 'x',
-    });
+    const key = rowKey(
+      table({
+        primary_key: ['shop', 'id'],
+        columns: [column('shop'), column('id', 'bigint'), column('title')],
+      }),
+      {
+        shop: 'paris',
+        id: 7,
+        title: 'x',
+      },
+    );
 
-    expect(key).toEqual({ shop: 'paris', id: 7 });
+    expect(key).toEqual({ shop: 'paris', id: '7' });
   });
 });
