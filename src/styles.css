@@ -841,3 +841,66 @@
   grid-template-columns: minmax(0, 1fr) 6rem;
   gap: 8px;
 }
+
+/* Edge functions */
+
+.baseveo-studio .function-tabs {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.baseveo-studio .function-tabs button {
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--text-muted);
+}
+
+.baseveo-studio .function-tabs button[aria-current] {
+  border-bottom-color: var(--green-text);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.baseveo-studio .function-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+.baseveo-studio .function-editor .actions,
+.baseveo-studio .function-filters {
+  align-items: flex-end;
+}
+
+.baseveo-studio .function-filters {
+  margin-bottom: 14px;
+}
+
+.baseveo-studio .function-output {
+  max-height: 60vh;
+  margin: 0;
+  padding: 12px 14px;
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.baseveo-studio .function-schedules {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.baseveo-studio .result {
+  margin-top: 16px;
+}

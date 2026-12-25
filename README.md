@@ -1,6 +1,6 @@
 # baseveo-studio
 
-Baseveo's web dashboard. Today: table editor (list, add, edit, delete rows), SQL editor (cancel, history), schema view (tables, primary keys and the references between them), users (search, create, delete), access policies (row level security per table, policies created from templates, edited or deleted, with the SQL shown before it runs and copied for a migration) and files (buckets with their visibility, size limit and allowed types; upload, download, delete). Coming: logs.
+Baseveo's web dashboard. Today: table editor (list, add, edit, delete rows), SQL editor (cancel, history), schema view (tables, primary keys and the references between them), users (search, create, delete), access policies (row level security per table, policies created from templates, edited or deleted, with the SQL shown before it runs and copied for a migration) edge functions (code, versions, secrets, logs, try a call) and files (buckets with their visibility, size limit and allowed types; upload, download, delete). Coming: logs.
 
 The same screens will be those of the Baseveo Cloud console: this repository also publishes them as the `@baseveo/studio` package, which the console mounts. Self-hosters use the image below.
 
@@ -33,7 +33,7 @@ pnpm install && pnpm dev
 
 Vite sends `/api/` to that stack's Studio, which adds the key (`STUDIO_DEV_API` names another one).
 
-Each screen has its address (`/tables/public/todos`, `/sql`, `/schema`, `/users`, `/policies`, `/files`), which can be bookmarked or shared.
+Each screen has its address (`/tables/public/todos`, `/sql`, `/schema`, `/users`, `/policies`, `/files`, `/functions/send-email`), which can be bookmarked or shared.
 
 ## The package
 
@@ -71,6 +71,12 @@ Studio is released with Baseveo: the same `vX.Y.Z` tag as the services, tested w
 - The SQL editor goes through `/meta/v1/query`: the script runs as the database owner, without RLS, in a transaction. `Ctrl+Enter` or `Cmd+Enter` runs it. Cancel closes the request, which makes Postgres stop the script and roll back what it had not committed. The last 50 scripts run are kept in the browser's `localStorage`, one list per project, and not in the database: a script can hold a secret, such as a role's password.
 - Users go through `/auth/v1/admin/users`. A user created here signs in with the password entered; they receive no email. Deleting one closes their sessions, but their access tokens stay valid until they expire.
 - Files go through `/storage/v1` with the `service_role` key, and therefore without the policies of `storage.objects`. An upload never replaces a file with the same name; a bucket can only be deleted once empty. A bucket's largest file (empty for the storage service's own `MAX_FILE_SIZE`) and allowed types (`image/*, application/pdf`, empty for any) are set at creation or with Edit settings; making a bucket public asks for a confirmation, since anyone can then read every file of it.
+- Edge functions go through `/functions/v1/admin`, for a project that runs them ([contract](https://github.com/Baseveo/baseveo-docs/blob/main/functions.md)).
+  - Studio edits and deploys a function that imports nothing. The CLI bundles the others: Studio shows their files. A change made here is not in your repository: `baseveo functions download <name> --remote` brings it back.
+  - A deployment replaces the version that you read, and nothing else: if someone deployed in the meantime, it is refused. A version that does not start is refused with its error, and the active one stays.
+  - The value of a secret is sent once and never shown again. The logs show what a function wrote, as text: do not write a secret there.
+  - Try makes a real call with the `service_role` key: it passes the access rule, and `context.user` is `null`. The answer is shown as text.
+  - When a call fails, its record in Logs has the error, the output and the request ID, which finds the same request in the logs of the gateway and of the other services.
 
 ## Upgrading
 

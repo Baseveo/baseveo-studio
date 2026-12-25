@@ -19,6 +19,16 @@ describe('parseRoute', () => {
     ).toEqual(['sql', 'schema', 'users', 'policies', 'files']);
   });
 
+  it('reads the function that is selected, or none', () => {
+    expect(parseRoute('/functions')).toEqual({ screen: 'functions', name: null });
+    expect(parseRoute('/functions/send-email')).toEqual({
+      screen: 'functions',
+      name: 'send-email',
+    });
+    expect(parseRoute('/functions/a/b').screen).toBe('not-found');
+    expect(routePath({ screen: 'functions', name: 'send-email' })).toBe('/functions/send-email');
+  });
+
   it('treats an unknown or malformed address as not found', () => {
     expect(
       ['/billing', '/tables/public', '/sql/extra', '/tables/%E0/x'].map(

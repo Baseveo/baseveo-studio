@@ -88,6 +88,32 @@ func TestForwardsOnlyTheRoutesStudioUses(t *testing.T) {
 	}
 }
 
+// A function's answer is code that Studio did not write: it must not run as a page of Studio.
+func TestAnAnswerOfAFunctionCannotRunInStudio(t *testing.T) {
+	gateway := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		writer.Header().Set("Content-Type", "text/html")
+		writer.Header().Set("Content-Security-Policy", "default-src *")
+		writer.Header().Set("Set-Cookie", "a=b")
+	}))
+	t.Cleanup(gateway.Close)
+	target, err := url.Parse(gateway.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	response := send(t, newAPIHandler(testSettings(target)), http.MethodGet, "/api/functions/v1/hello", nil)
+
+	if policy := response.Header().Get("Content-Security-Policy"); !strings.HasPrefix(policy, "sandbox;") {
+		t.Errorf("Content-Security-Policy %q does not sandbox the answer", policy)
+	}
+	if disposition := response.Header().Get("Content-Disposition"); disposition != "attachment" {
+		t.Errorf("Content-Disposition %q, want attachment", disposition)
+	}
+	if cookie := response.Header().Get("Set-Cookie"); cookie != "" {
+		t.Errorf("cookie %q was kept", cookie)
+	}
+}
+
 func TestRefusesRequestsFromAnotherSite(t *testing.T) {
 	target, last := fakeGateway(t)
 	handler := newAPIHandler(testSettings(target))

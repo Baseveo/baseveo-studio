@@ -1,6 +1,6 @@
 # baseveo-studio
 
-Baseveo's React (Vite) dashboard: table editor, SQL editor, users, access policies and files. It goes through the gateway, never directly to the services: `/meta/v1` for the catalog and SQL, `/rest/v1` for rows, `/auth/v1/admin` for accounts, `/storage/v1` for files, always as `service_role`, through the server of its host, which holds the key: the image's own server in `server/`, the cloud API in the console.
+Baseveo's React (Vite) dashboard: table editor, SQL editor, users, access policies and files. It goes through the gateway, never directly to the services: `/meta/v1` for the catalog and SQL, `/rest/v1` for rows, `/auth/v1/admin` for accounts, `/storage/v1` for files, `/functions/v1` for edge functions, always as `service_role`, through the server of its host, which holds the key: the image's own server in `server/`, the cloud API in the console.
 
 Its project screens are also those of the cloud console: this repository publishes them as the `@baseveo/studio` package, which a host mounts with a transport (base URL and credentials), a location (path and navigation) and its own top bar and sidebar links. The image is the self-hosted host; the cloud console, in the private `baseveo-cloud`, is the other. Nothing cloud-only goes here.
 
@@ -18,7 +18,7 @@ Its project screens are also those of the cloud console: this repository publish
 
 - `src/index.ts`: entry of the `@baseveo/studio` package; `vite.package.config.ts` and `tsconfig.package.json` build it. Its stylesheet is `src/styles.css`, every rule scoped to `.baseveo-studio`; `src/fonts.css` loads the fonts
 - `src/studio`: the `Studio` component (sidebar and screen of the current route) and its sidebar
-- `src/routing`: screens and their paths (`/tables/<schema>/<table>`, `/sql`, `/schema`, `/users`, `/policies`, `/files`), relative to the host's base path
+- `src/routing`: screens and their paths (`/tables/<schema>/<table>`, `/sql`, `/schema`, `/users`, `/policies`, `/files`, `/functions/<name>`), relative to the host's base path
 - `src/api`: HTTP client for the gateway (`client.ts`), the transport a host gives it (`transport.ts`) and zod schemas of the responses (`schemas.ts`). Studio does not use the `@baseveo/baseveo-js` SDK yet: it is not published on npm, and CI only has this repo.
 - `src/app`: the self-hosted host, built into the image: settings read from `/api/config`, the same-origin transport, top bar, location from the browser's history
 - `src/tables`: table list, paginated grid, row form, value conversions (`rowValues.ts`)
@@ -27,6 +27,7 @@ Its project screens are also those of the cloud console: this repository publish
 - `src/schema`: schema view; `schemaLayout.ts` places the tables and draws the references with fixed sizes, without measuring the page
 - `src/policies`: row level security and policies of the exposed schema; `policySql.ts` writes the statements, which run through `/meta/v1/query` in one transaction
 - `src/files`: buckets, a bucket's files, upload, download and deletion
+- `src/functions`: edge functions, one panel per tab; `sourceFiles.ts` says which ones Studio may deploy, with the same rule as the CLI's `internal/functions/source.go`; their calls are in `src/api/functions.ts`
 - `src/test-support`: fake `fetch`, the test API client and test tables
 - `server/`: Go server of the published image (`Dockerfile`): serves `dist/` with security headers, `/healthz` and `/readyz`, and `index.html` at every screen address; standard library only, so it needs no `vendor/`
 
@@ -36,6 +37,7 @@ Its project screens are also those of the cloud console: this repository publish
 - A project screen works the same in both hosts: it depends on no cloud-only service, and it saves nothing about the project outside the project's database, except per-browser state in `localStorage`.
 - A row is edited or deleted by its primary key only; without a primary key, the table is read-only.
 - A deletion (row, user, file, bucket) asks for confirmation.
+- What a function wrote or answered is shown as text, never as HTML, and the server gives its answers a `sandbox` policy. The value of a secret is never in the state of a component.
 - The interface is in English.
 
 ## Conventions

@@ -12,6 +12,7 @@ export type Route =
   | { readonly screen: 'users' }
   | { readonly screen: 'policies' }
   | { readonly screen: 'files' }
+  | { readonly screen: 'functions'; readonly name: string | null }
   | { readonly screen: 'not-found' };
 
 /** The screen an empty path opens. */
@@ -39,6 +40,9 @@ export function parseRoute(path: string): Route {
   if (screen === 'tables' && rest.length === 2 && rest[0] !== undefined && rest[1] !== undefined) {
     return { screen: 'tables', schema: rest[0], table: rest[1] };
   }
+  if (screen === 'functions' && rest.length <= 1) {
+    return { screen, name: rest[0] ?? null };
+  }
   if (
     (screen === 'sql' ||
       screen === 'schema' ||
@@ -59,6 +63,8 @@ export function routePath(route: Route): string {
       return route.schema === null || route.table === null
         ? '/tables'
         : `/tables/${encodeURIComponent(route.schema)}/${encodeURIComponent(route.table)}`;
+    case 'functions':
+      return route.name === null ? '/functions' : `/functions/${encodeURIComponent(route.name)}`;
     case 'not-found':
       return '/';
     default:

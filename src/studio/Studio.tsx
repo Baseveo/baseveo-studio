@@ -3,6 +3,7 @@ import { useMemo, type ReactNode } from 'react';
 import { createApiClient } from '../api/client';
 import type { Transport } from '../api/transport';
 import { FilesPage } from '../files/FilesPage';
+import { FunctionsPage } from '../functions/FunctionsPage';
 import { PoliciesPage } from '../policies/PoliciesPage';
 import type { StudioLocation } from '../routing/location';
 import { parseRoute, routePath } from '../routing/routes';
@@ -74,6 +75,17 @@ export function Studio({ transport, schema, location, topBar, hostLinks = [] }: 
       break;
     case 'files':
       screen = <FilesPage client={client} />;
+      break;
+    case 'functions':
+      screen = (
+        <FunctionsPage
+          client={client.functions}
+          selectedName={route.name}
+          onSelect={(name) => {
+            location.navigate(routePath({ screen: 'functions', name }));
+          }}
+        />
+      );
       break;
     case 'not-found':
       screen = (
