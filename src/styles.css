@@ -514,6 +514,40 @@
   margin: 0;
 }
 
+.baseveo-studio .side-panel figure {
+  margin: 0;
+}
+
+.baseveo-studio .side-panel figcaption {
+  margin-bottom: 6px;
+  color: var(--text-muted);
+}
+
+.baseveo-studio .side-panel .file-drop {
+  padding: 24px 12px;
+  border-style: dashed;
+}
+
+.baseveo-studio .side-panel dl.record {
+  margin: 8px 0 0;
+  color: var(--text);
+}
+
+.baseveo-studio .side-panel dl.record div {
+  display: flex;
+  gap: 8px;
+}
+
+.baseveo-studio .side-panel dl.record dt {
+  font-weight: 600;
+}
+
+.baseveo-studio .side-panel dl.record dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--mono);
+}
+
 .studio-overlay {
   position: fixed;
   inset: 0;

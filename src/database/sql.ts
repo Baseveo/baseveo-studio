@@ -70,16 +70,31 @@ function whereKey(key: SqlValues, params: SqlValue[]): string {
     .join(' AND ');
 }
 
+/** What an INSERT may add. */
+export interface InsertOptions {
+  /** Gives the row back, with the defaults that Postgres filled in. */
+  readonly returning?: boolean;
+  /** Keeps the values given to identity columns, even those GENERATED ALWAYS. */
+  readonly keepIdentity?: boolean;
+}
+
 /** Inserts one row; a column left out takes its default. */
-export function insertStatement(schema: string, table: string, values: SqlValues): Statement {
+export function insertStatement(
+  schema: string,
+  table: string,
+  values: SqlValues,
+  { returning = false, keepIdentity = false }: InsertOptions = {},
+): Statement {
   const target = `INSERT INTO ${qualifiedName(schema, table)}`;
+  const end = returning ? ' RETURNING *' : '';
   const columns = Object.keys(values);
   if (columns.length === 0) {
-    return { query: `${target} DEFAULT VALUES RETURNING *`, params: [] };
+    return { query: `${target} DEFAULT VALUES${end}`, params: [] };
   }
-  const places = columns.map((_column, index) => `$${String(index + 1)}`);
+  const places = columns.map((_column, index) => `$${String(index + 1)}`).join(', ');
+  const identity = keepIdentity ? ' OVERRIDING SYSTEM VALUE' : '';
   return {
-    query: `${target} (${columns.map(quoteIdentifier).join(', ')}) VALUES (${places.join(', ')}) RETURNING *`,
+    query: `${target} (${columns.map(quoteIdentifier).join(', ')})${identity} VALUES (${places})${end}`,
     params: Object.values(values),
   };
 }

@@ -21,7 +21,7 @@ Its project screens are also those of the cloud console: this repository publish
 - `src/routing`: screens and their paths (`/tables/<schema>/<table>`, `/sql`, `/schema`, `/users`, `/policies`, `/files`, `/functions/<name>`), relative to the host's base path; a table's query holds its filters, sort and page
 - `src/api`: HTTP client for the gateway (`client.ts`), the transport a host gives it (`transport.ts`) and zod schemas of the responses (`schemas.ts`). Studio does not use the `@baseveo/baseveo-js` SDK yet: it is not published on npm, and CI only has this repo.
 - `src/app`: the self-hosted host, built into the image: settings read from `/api/config`, the same-origin transport, top bar, location from the browser's history
-- `src/tables`: table list, grid and its rows (`useRows.ts` drops the answers that are no longer the current request's), filters, sort and page in the address and in the rest query (`rowQuery.ts`), row form, value conversions (`rowValues.ts`), the edits that wait to be saved (`changes.ts`, `useChanges.ts`), export (`rowExport.ts`)
+- `src/tables`: table list, grid and its rows (`useRows.ts` drops the answers that are no longer the current request's), filters, sort and page in the address and in the rest query (`rowQuery.ts`), row form, value conversions (`rowValues.ts`), the edits that wait to be saved (`changes.ts`, `useChanges.ts`), export (`rowExport.ts`), import (`csv.ts`, `rowImport.ts`)
 - `src/database`: the SQL that Studio writes; `sql.ts` is the only place that quotes names, and values travel as parameters
 - `src/sql`: SQL editor and result display
 - `src/users`: paginated account list, search by email, creation and deletion

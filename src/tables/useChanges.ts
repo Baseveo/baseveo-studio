@@ -2,7 +2,7 @@
  * The edits of a table that wait to be saved, and their saving.
  * @module
  */
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import { ApiError, errorMessage, outcomeUnknown, type ApiClient } from '../api/client';
 import type { Table } from '../api/schemas';
@@ -29,33 +29,12 @@ export interface ChangesState {
   readonly save: () => Promise<boolean>;
 }
 
-/** Holds the edits of a table until they are saved or dropped; onUnsaved hears when some wait. */
-export function useChanges(
-  client: ApiClient,
-  schema: string,
-  table: Table,
-  onUnsaved: (unsaved: boolean) => void,
-): ChangesState {
+/** Holds the edits of a table until they are saved or dropped. */
+export function useChanges(client: ApiClient, schema: string, table: Table): ChangesState {
   const [changes, setChanges] = useState<readonly RowChange[]>([]);
   const [failure, setFailure] = useState<SaveFailure | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const unsaved = changes.length > 0;
-
-  useEffect(() => {
-    if (!unsaved) {
-      return;
-    }
-    function warn(event: BeforeUnloadEvent) {
-      event.preventDefault();
-    }
-    onUnsaved(true);
-    window.addEventListener('beforeunload', warn);
-    return () => {
-      onUnsaved(false);
-      window.removeEventListener('beforeunload', warn);
-    };
-  }, [unsaved, onUnsaved]);
 
   async function save(): Promise<boolean> {
     if (changes.length > maxStatements) {
