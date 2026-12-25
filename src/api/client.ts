@@ -78,8 +78,11 @@ export interface RowPage {
   readonly order: readonly SortKey[];
   /** The rest service's select list; every column as it is when undefined. */
   readonly select?: string | undefined;
-  /** How to count the rows the filters keep: an estimate is quick on a large table. */
-  readonly count: 'estimated' | 'exact';
+  /**
+   * How to count the rows the filters keep: an estimate is quick on a large table. They are not
+   * counted when undefined.
+   */
+  readonly count?: 'estimated' | 'exact';
 }
 
 /** Rows read, and how many the filters keep in all; null when the service did not say. */
@@ -294,7 +297,7 @@ export function createApiClient(transport: Transport): ApiClient {
       }
       const response = await send('GET', `${tablePath(table)}?${parameters.toString()}`, {
         signal,
-        headers: { Prefer: `count=${page.count}` },
+        ...(page.count === undefined ? {} : { headers: { Prefer: `count=${page.count}` } }),
       });
       return {
         rows: await parseAnswer(response, rowsSchema),

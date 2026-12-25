@@ -121,7 +121,8 @@
   font: inherit;
 }
 
-.baseveo-studio input[type='checkbox'] {
+.baseveo-studio input[type='checkbox'],
+.baseveo-studio input[type='radio'] {
   min-height: auto;
 }
 
@@ -492,6 +493,25 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+}
+
+.baseveo-studio .side-panel fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.baseveo-studio .side-panel legend {
+  padding: 0 4px;
+  font-weight: 600;
+}
+
+.baseveo-studio .side-panel p {
+  margin: 0;
 }
 
 .studio-overlay {

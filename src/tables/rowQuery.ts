@@ -3,7 +3,7 @@
  * that a view of a table can be shared, and in the query of the rest service, which applies it.
  * @module
  */
-import type { Column } from '../api/schemas';
+import type { Column, Table } from '../api/schemas';
 import { typeFamily, type TypeFamily } from './columnTypes';
 
 /** The operators of the filter bar, under their name in the rest service. */
@@ -139,12 +139,36 @@ export function stableOrder(
 }
 
 /**
+ * The sort that reads a whole table page by page: without a primary key, every column that has an
+ * order takes part, so that no row is read twice or missed.
+ */
+export function completeOrder(order: readonly SortKey[], table: Table): readonly SortKey[] {
+  return stableOrder(
+    order,
+    table.primary_key.length > 0
+      ? table.primary_key
+      : table.columns
+          .filter((column) => canSortBy(column) && orderedFamilies.has(typeFamily(column.type)))
+          .map((column) => column.name),
+  );
+}
+
+const orderedFamilies: ReadonlySet<TypeFamily> = new Set([
+  'number',
+  'date',
+  'text',
+  'boolean',
+  'uuid',
+]);
+
+/**
  * The select list that reads the columns JavaScript would alter as Postgres writes them: a json
  * document would lose the digits of its numbers, and a jsonb null would look like a missing value.
- * Undefined, for every column as it is, when there is none or when a name cannot go in the list.
+ * The same goes for their arrays. Undefined, for every column as it is, when there is none or when a name cannot go in the list.
  */
 export function selectList(columns: readonly Column[]): string | undefined {
-  const asText = (column: Column) => ['json', 'other'].includes(typeFamily(column.type));
+  const asText = (column: Column) =>
+    ['json', 'other'].includes(typeFamily(column.type.replace(/(\[\])+$/, '')));
   if (!columns.some(asText) || columns.some((column) => /[,():!]|->|^\s|\s$/.test(column.name))) {
     return undefined;
   }
