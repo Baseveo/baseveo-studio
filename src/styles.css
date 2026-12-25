@@ -862,6 +862,116 @@
   margin-top: 0;
 }
 
+.baseveo-studio .sql-page button[aria-pressed='true'] {
+  background: var(--mint-wash);
+  color: var(--green-text);
+}
+
+.baseveo-studio .result > .actions {
+  margin-bottom: 8px;
+}
+
+.baseveo-studio .menu {
+  position: relative;
+}
+
+.baseveo-studio .menu [role='menu'] {
+  position: absolute;
+  z-index: 2;
+  top: calc(100% + 4px);
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 100%;
+  padding: 4px;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgb(6 27 45 / 14%);
+}
+
+.baseveo-studio .menu [role='menuitem'] {
+  justify-content: flex-start;
+  border: none;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.baseveo-studio .menu [role='menuitem']:is(:hover, :focus) {
+  background: var(--mint-wash);
+}
+
+.baseveo-studio .sql-page tr.slowest td {
+  background: #fbf0dc;
+}
+
+.baseveo-studio .sql-page .badge {
+  margin-left: 8px;
+  font-family: var(--body);
+}
+
+/* Charts of results */
+
+.baseveo-studio .chart label {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  font-weight: 400;
+}
+
+.baseveo-studio .chart-area {
+  margin-top: 8px;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.baseveo-studio .chart text {
+  fill: var(--text-muted);
+  font: 12px var(--mono);
+}
+
+.baseveo-studio .chart-grid {
+  stroke: var(--line);
+}
+
+.baseveo-studio .chart-bar {
+  fill: var(--green-text);
+}
+
+.baseveo-studio .chart-bar.pointed {
+  fill: #004d44;
+}
+
+.baseveo-studio .chart-line {
+  fill: none;
+  stroke: var(--green-text);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.baseveo-studio .chart-dot {
+  fill: var(--green-text);
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+
+.baseveo-studio .chart-target {
+  fill: transparent;
+}
+
+.baseveo-studio .chart-tip {
+  pointer-events: none;
+}
+
+.baseveo-studio .chart-tip rect {
+  fill: var(--ink);
+}
+
+.baseveo-studio .chart-tip text {
+  fill: var(--paper);
+}
+
 /* The editor inside is in a shadow root: its own look is in CodeEditor.tsx. */
 .baseveo-studio .code-editor {
   height: 260px;

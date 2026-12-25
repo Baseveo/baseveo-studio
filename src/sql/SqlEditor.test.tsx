@@ -243,12 +243,81 @@ describe('SqlEditor', () => {
   it('opens a template in a new tab', () => {
     showEditor({});
     typeScript('select 1');
-    fireEvent.change(screen.getByRole('combobox', { name: 'Templates' }), {
-      target: { value: 'Realtime on a table' },
-    });
+    fireEvent.click(screen.getByRole('button', { name: 'Templates' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Realtime on a table' }));
 
     expect(screen.getAllByRole('tab')).toHaveLength(2);
     expect(shownScript()).toContain('alter publication baseveo_realtime');
+  });
+
+  it('asks before it runs a statement that destroys data', async () => {
+    const fake = showEditor({ 'POST /meta/v1/query': selectOne });
+    typeScript('select 1;\ndelete from todos;');
+    selectText('delete from todos');
+    fireEvent.click(screen.getByRole('button', { name: 'Run selection' }));
+
+    const question = screen.getByRole('alertdialog', { name: 'Destructive statements' });
+    expect(question.textContent).toContain('Line 2: delete from todos');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(fake.queries()).toHaveLength(0);
+
+    pressInScript('Enter', { ctrlKey: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Run anyway' }));
+    await screen.findByText('SELECT 1');
+    expect(fake.queries()[0]?.body).toEqual({ query: 'delete from todos' });
+  });
+
+  it('shows the plan of the statement at the cursor', async () => {
+    const plan = [{ Plan: { 'Node Type': 'Seq Scan', 'Plan Rows': 7, 'Total Cost': 2 } }];
+    const fake = showEditor({
+      'POST /meta/v1/query': {
+        body: {
+          results: [
+            {
+              command: 'EXPLAIN',
+              columns: [{ name: 'QUERY PLAN', type: 'json' }],
+              rows: [[JSON.stringify(plan)]],
+              truncated: false,
+            },
+          ],
+        },
+      },
+    });
+    typeScript('select 1;\nselect 2 from todos; -- last');
+    fireEvent.click(screen.getByRole('button', { name: 'Explain' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Show the plan' }));
+    expect(await screen.findByRole('cell', { name: 'Seq Scan' })).toBeDefined();
+    expect(fake.queries()[0]?.body).toEqual({ query: 'EXPLAIN (FORMAT JSON) select 1' });
+  });
+
+  it('measures a statement only when the user agrees, and rolls it back', async () => {
+    const fake = showEditor({
+      'POST /meta/v1/query': {
+        status: 400,
+        body: { error: 'query_failed', message: 'no such table', position: 51 },
+      },
+    });
+    typeScript('delete from nothing');
+    fireEvent.click(screen.getByRole('button', { name: 'Explain' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Explain analyze…' }));
+    expect(fake.queries()).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Run and roll back' }));
+
+    // The position counts what Studio added before the statement.
+    expect((await screen.findByRole('alert')).textContent).toBe('line 1, column 13: no such table');
+    expect(fake.queries()[0]?.body).toEqual({
+      query: 'BEGIN; EXPLAIN (ANALYZE, FORMAT JSON) delete from nothing\n; ROLLBACK;',
+    });
+  });
+
+  it('explains one statement at a time', () => {
+    const fake = showEditor({});
+    typeScript('select 1; select 2');
+    selectText('select 1; select 2');
+    fireEvent.click(screen.getByRole('button', { name: 'Explain' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Show the plan' }));
+    expect(screen.getByRole('status').textContent).toBe('Select one statement to explain.');
+    expect(fake.queries()).toHaveLength(0);
   });
 
   it('follows the tabs that another window writes', () => {

@@ -2,10 +2,14 @@ import { Play, WandSparkles } from 'lucide-react';
 import { useRef, useState } from 'react';
 
 import type { ApiClient } from '../api/client';
+import { ConfirmDialog } from './ConfirmDialog';
 import { CodeEditor, type CodeEditorHandle, type Selection } from './CodeEditor';
+import { destructiveStatements, type DestructiveStatement } from './destructive';
 import { formatScript } from './format';
 import { firstLine, HistoryList } from './HistoryList';
-import { ResultTable } from './ResultTable';
+import { Menu } from './Menu';
+import { PlanTable } from './PlanTable';
+import { ResultView } from './ResultView';
 import {
   addToHistory,
   historyKey,
@@ -28,7 +32,8 @@ import {
 import { templates } from './templates';
 import { useCatalog } from './useCatalog';
 import { useOpenTabs } from './useOpenTabs';
-import { useRuns } from './useRuns';
+import { isWord, splitStatements, tokenize } from './tokens';
+import { useRuns, type Runnable } from './useRuns';
 
 interface SqlEditorProps {
   readonly client: ApiClient;
@@ -42,12 +47,24 @@ interface SqlEditorProps {
   readonly now?: () => Date;
 }
 
+const explainChoices = [
+  { value: 'plan', label: 'Show the plan' },
+  { value: 'analyze', label: 'Explain analyze…' },
+] as const;
+
+const templateChoices = templates.map(({ name }) => ({ value: name, label: name }));
+
 const nothingSelected: Selection = { from: 0, to: 0 };
 
 /** The selection, unless it holds nothing to run. */
 function selectedPart({ script }: Pick<Tab, 'script'>, { from, to }: Selection): Selection | null {
   return script.slice(from, to).trim() === '' ? null : { from, to };
 }
+
+/** What waits for the user to agree. */
+type Question = { readonly tabId: string; readonly runnable: Runnable } & (
+  { readonly analyze: true } | { readonly analyze: false; readonly found: DestructiveStatement[] }
+);
 
 /** A command after which the names of the database may have changed. */
 const changesNames = /^(?:CREATE|ALTER|DROP)\b/;
@@ -71,10 +88,11 @@ export function SqlEditor({
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [closing, setClosing] = useState<Tab | null>(null);
+  const [asking, setAsking] = useState<Question | null>(null);
   const editor = useRef<CodeEditorHandle>(null);
 
   const tab = activeTab(open);
-  const { running, results, failure } = runs.of(tab.id);
+  const { running, results, plan, failure } = runs.of(tab.id);
   const selected = selectedPart(tab, selection) !== null;
 
   function saveHistory(next: HistoryEntry[]) {
@@ -87,21 +105,71 @@ export function SqlEditor({
     }
   }
 
-  async function run() {
-    // From the keyboard, this may come before the last key typed is on screen.
-    const { id, script: whole } = activeTab(latest());
-    const part = selectedPart({ script: whole }, latestSelection.current) ?? {
+  // What follows reads the script and the selection as they are now: a shortcut may come before
+  // the last key typed is on screen.
+
+  function run() {
+    const { id, script } = activeTab(latest());
+    const part = selectedPart({ script }, latestSelection.current) ?? {
       from: 0,
-      to: whole.length,
+      to: script.length,
     };
-    const script = whole.slice(part.from, part.to);
-    if (script.trim() === '' || runs.of(id).running) {
+    if (script.slice(part.from, part.to).trim() === '' || runs.of(id).running) {
       return;
     }
-    saveHistory(addToHistory(history, script, now()));
-    const finished = await runs.start(id, { script: whole, ...part });
+    const runnable = { script, ...part };
+    const lineBefore = script.slice(0, part.from).split('\n').length - 1;
+    const found = destructiveStatements(script.slice(part.from, part.to)).map((statement) => ({
+      ...statement,
+      line: statement.line + lineBefore,
+    }));
+    if (found.length > 0) {
+      setAsking({ tabId: id, runnable, analyze: false, found });
+    } else {
+      void start(id, runnable);
+    }
+  }
+
+  async function start(tabId: string, runnable: Runnable) {
+    const { script, from, to } = runnable;
+    saveHistory(addToHistory(history, script.slice(from, to), now()));
+    const finished = await runs.start(tabId, runnable);
     if (finished?.some((result) => changesNames.test(result.command)) === true) {
       refresh();
+    }
+  }
+
+  /** Explains the statement selected, or the one where the cursor is. */
+  function explain(analyze: boolean) {
+    const { id, script } = activeTab(latest());
+    const { from, to } = latestSelection.current;
+    const part = selectedPart({ script }, latestSelection.current);
+    const statements = splitStatements(tokenize(script));
+    const chosen =
+      part === null
+        ? // After the last statement, the cursor still means that one.
+          [statements.find((statement) => (statement.at(-1)?.to ?? 0) >= to) ?? statements.at(-1)]
+        : splitStatements(tokenize(script.slice(from, to)));
+    const [statement] = chosen;
+    if (statement === undefined || chosen.length > 1) {
+      setNotice('Select one statement to explain.');
+      return;
+    }
+    if (isWord(statement[0], 'explain')) {
+      setNotice('This statement is already an EXPLAIN: use Run.');
+      return;
+    }
+    const start = part === null ? 0 : from;
+    const runnable = {
+      script,
+      from: start + (statement[0]?.from ?? 0),
+      to: start + (statement.at(-1)?.to ?? 0),
+    };
+    setNotice(null);
+    if (analyze) {
+      setAsking({ tabId: id, runnable, analyze });
+    } else {
+      void runs.explain(id, runnable, false);
     }
   }
 
@@ -176,7 +244,7 @@ export function SqlEditor({
               type="button"
               className="primary"
               title="Ctrl+Enter or Cmd+Enter"
-              onClick={() => void run()}
+              onClick={run}
               disabled={running || tab.script.trim() === ''}
             >
               <Play size={14} aria-hidden="true" />
@@ -201,21 +269,23 @@ export function SqlEditor({
               <WandSparkles size={14} aria-hidden="true" />
               Format
             </button>
-            <select
-              aria-label="Templates"
-              value=""
-              onChange={(event) => {
-                const chosen = templates.find(({ name }) => name === event.target.value);
-                if (chosen !== undefined) {
-                  openScript(chosen.name, chosen.script);
-                }
+            <Menu
+              label="Explain"
+              items={explainChoices}
+              onChoose={(choice) => {
+                explain(choice === 'analyze');
               }}
-            >
-              <option value="">Templates</option>
-              {templates.map(({ name }) => (
-                <option key={name}>{name}</option>
-              ))}
-            </select>
+            />
+            <Menu
+              label="Templates"
+              items={templateChoices}
+              onChoose={(name) => {
+                openScript(
+                  name,
+                  templates.find((template) => template.name === name)?.script ?? '',
+                );
+              }}
+            />
           </div>
           <CodeEditor
             ref={editor}
@@ -232,7 +302,7 @@ export function SqlEditor({
               latestSelection.current = next;
               setSelection(next);
             }}
-            shortcuts={{ 'Mod-Enter': () => void run(), 'Shift-Alt-f': format }}
+            shortcuts={{ 'Mod-Enter': run, 'Shift-Alt-f': format }}
           />
           <p className="muted">
             SQL runs as the database owner: it bypasses RLS and can change anything. A script runs
@@ -253,41 +323,66 @@ export function SqlEditor({
               {failure.message}
             </p>
           )}
+          {plan !== null && <PlanTable plan={plan} />}
           {results.map((result, index) => (
-            <ResultTable key={index} result={result} />
+            <ResultView key={index} result={result} />
           ))}
         </div>
       </section>
       {closing !== null && (
-        <div className="studio-overlay">
-          <div role="alertdialog" aria-modal="true" aria-label={`Close ${closing.name}`}>
+        <ConfirmDialog
+          label={`Close ${closing.name}`}
+          confirm="Close the tab"
+          refuse="Keep it open"
+          onConfirm={() => {
+            close(closing);
+          }}
+          onRefuse={() => {
+            setClosing(null);
+          }}
+        >
+          <p>
+            {runs.of(closing.id).running && 'The script that runs will be cancelled. '}
+            {isEdited(closing) &&
+              `What you typed in ${closing.name} is not saved and will be lost.`}
+          </p>
+        </ConfirmDialog>
+      )}
+      {asking !== null && (
+        <ConfirmDialog
+          label={asking.analyze ? 'Explain analyze' : 'Destructive statements'}
+          confirm={asking.analyze ? 'Run and roll back' : 'Run anyway'}
+          refuse="Cancel"
+          onConfirm={() => {
+            setAsking(null);
+            if (asking.analyze) {
+              void runs.explain(asking.tabId, asking.runnable, true);
+            } else {
+              void start(asking.tabId, asking.runnable);
+            }
+          }}
+          onRefuse={() => {
+            setAsking(null);
+          }}
+        >
+          {asking.analyze ? (
             <p>
-              {runs.of(closing.id).running && 'The script that runs will be cancelled. '}
-              {isEdited(closing) &&
-                `What you typed in ${closing.name} is not saved and will be lost.`}
+              This runs the statement to measure it, then rolls it back. The next values of
+              sequences, and what a function did outside this database, are not undone.
             </p>
-            <div className="actions">
-              <button
-                type="button"
-                autoFocus
-                onClick={() => {
-                  setClosing(null);
-                }}
-              >
-                Keep it open
-              </button>
-              <button
-                type="button"
-                className="danger"
-                onClick={() => {
-                  close(closing);
-                }}
-              >
-                Close the tab
-              </button>
-            </div>
-          </div>
-        </div>
+          ) : (
+            <>
+              <p>These statements may destroy data:</p>
+              <ul>
+                {asking.found.map((statement) => (
+                  <li key={`${String(statement.line)} ${statement.text}`}>
+                    Line {statement.line}: <code>{statement.text}</code> {statement.reason}.
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </ConfirmDialog>
       )}
     </div>
   );
