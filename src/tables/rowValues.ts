@@ -1,9 +1,11 @@
 /**
- * Conversions between rows read through the rest service and the text fields of the row form.
+ * Conversions between rows read through the rest service, the text fields that edit them and the
+ * text values that Postgres reads.
  * @module
  */
 import type { Column, Row, Table } from '../api/schemas';
-import type { RowKey } from '../api/client';
+import { arrayLiteral, type SqlValue, type SqlValues } from '../database/sql';
+import { typeFamily } from './columnTypes';
 
 /** What the user typed for one column. */
 export interface FieldState {
@@ -14,10 +16,8 @@ export interface FieldState {
 /** The row form, one field per column name. */
 export type FormFields = Readonly<Record<string, FieldState>>;
 
-/** Values to send, or the first problem found in the form. */
-export type Conversion = { ok: true; values: Row } | { ok: false; error: string };
-
-const jsonTypes = new Set(['json', 'jsonb']);
+/** Values to save, or the first problem found in the form. */
+export type Conversion = { ok: true; values: SqlValues } | { ok: false; error: string };
 
 /** Whether rows of table can be changed: tables only, and only with a primary key to find them. */
 export function canEditRows(table: Table): boolean {
@@ -61,7 +61,7 @@ export function fieldsFromRow(columns: readonly Column[], row?: Row): FormFields
  * other text is sent as is and converted by Postgres to the column type.
  */
 export function buildInsert(columns: readonly Column[], fields: FormFields): Conversion {
-  const values: Row = {};
+  const values: Record<string, SqlValue> = {};
   for (const column of columns) {
     const field = fields[column.name];
     if (field === undefined || (!field.isNull && field.text === '')) {
@@ -83,7 +83,7 @@ export function buildUpdate(
   fields: FormFields,
 ): Conversion {
   const before = fieldsFromRow(columns, original);
-  const values: Row = {};
+  const values: Record<string, SqlValue> = {};
   for (const column of columns) {
     const field = fields[column.name];
     const previous = before[column.name];
@@ -102,24 +102,51 @@ export function buildUpdate(
   return { ok: true, values };
 }
 
+/** The text Postgres reads for a value of column that came from the rest service. */
+export function postgresText(column: Column, value: unknown): SqlValue {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  return Array.isArray(value) && typeFamily(column.type) === 'array'
+    ? arrayLiteral(value, /^jsonb?\[/.test(column.type))
+    : displayValue(value);
+}
+
 /** Primary key values of row, used to target it in an update or a delete. */
-export function rowKey(table: Table, row: Row): RowKey {
-  return Object.fromEntries(table.primary_key.map((column) => [column, row[column]]));
+export function rowKey(table: Table, row: Row): SqlValues {
+  return Object.fromEntries(
+    table.columns
+      .filter((column) => table.primary_key.includes(column.name))
+      .map((column) => [column.name, postgresText(column, row[column.name])]),
+  );
+}
+
+function parseJson(text: string): { ok: true; value: unknown } | { ok: false } {
+  try {
+    return { ok: true, value: JSON.parse(text) as unknown };
+  } catch {
+    return { ok: false };
+  }
 }
 
 function convert(
   column: Column,
   field: FieldState,
-): { ok: true; value: unknown } | { ok: false; error: string } {
+): { ok: true; value: SqlValue } | { ok: false; error: string } {
   if (field.isNull) {
     return { ok: true, value: null };
   }
-  if (!jsonTypes.has(column.type)) {
-    return { ok: true, value: field.text };
-  }
-  try {
-    return { ok: true, value: JSON.parse(field.text) as unknown };
-  } catch {
+  const family = typeFamily(column.type);
+  if (family === 'json' && !parseJson(field.text).ok) {
     return { ok: false, error: `Invalid JSON in column ${column.name}.` };
   }
+  if (family === 'array') {
+    // Shown as JSON, and accepted as a Postgres literal too: {a,b}.
+    const parsed = parseJson(field.text);
+    if (parsed.ok && Array.isArray(parsed.value)) {
+      return { ok: true, value: postgresText(column, parsed.value) };
+    }
+  }
+  // As typed: a parsed document would lose the digits of its large numbers.
+  return { ok: true, value: field.text };
 }

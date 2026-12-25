@@ -12,6 +12,8 @@ import { SqlEditor } from '../sql/SqlEditor';
 import { historyKey } from '../sql/scriptHistory';
 import { TablesPage } from '../tables/TablesPage';
 import { UsersPage } from '../users/UsersPage';
+import { UnsavedChanges } from './UnsavedChanges';
+import { useGuardedLocation } from './useGuardedLocation';
 import { Sidebar, type HostLink } from './Sidebar';
 
 /** What a host gives Studio to show one project. */
@@ -31,7 +33,8 @@ export interface StudioProps {
 /** The project screens of Studio, with their sidebar, inside the host's top bar. */
 export function Studio({ transport, schema, location, topBar, hostLinks = [] }: StudioProps) {
   const client = useMemo(() => createApiClient(transport), [transport]);
-  const route = parseRoute(location.path);
+  const guarded = useGuardedLocation(location);
+  const route = parseRoute(guarded.path);
 
   let screen: ReactNode;
   switch (route.screen) {
@@ -43,6 +46,8 @@ export function Studio({ transport, schema, location, topBar, hostLinks = [] }: 
           </p>
         ) : (
           <TablesPage
+            key={guarded.departures}
+            onUnsaved={guarded.setUnsaved}
             client={client}
             schema={schema}
             selectedName={route.table}
@@ -114,6 +119,9 @@ export function Studio({ transport, schema, location, topBar, hostLinks = [] }: 
       <div className="studio-body">
         <Sidebar route={route} location={location} hostLinks={hostLinks} />
         <main className="studio-screen">{screen}</main>
+        {guarded.leaving !== null && (
+          <UnsavedChanges table={guarded.leaving} onLeave={guarded.leave} onStay={guarded.stay} />
+        )}
       </div>
     </div>
   );

@@ -419,6 +419,99 @@
   margin-right: 6px;
 }
 
+.baseveo-studio td.marker {
+  color: var(--green-text);
+  font-family: var(--body);
+  font-weight: 600;
+}
+
+.baseveo-studio td.changed,
+.baseveo-studio tr.inserted td {
+  background: var(--mint-wash);
+}
+
+.baseveo-studio tr.deleted td:not(.actions) {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.baseveo-studio tr.failed td {
+  background: #fbe9e7;
+}
+
+.baseveo-studio .cell-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 14rem;
+  font-family: var(--body);
+  white-space: normal;
+}
+
+.baseveo-studio .cell-editor p {
+  margin: 0;
+}
+
+.baseveo-studio .change-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  background: var(--surface);
+  border: 1.5px solid var(--ink);
+  border-radius: 12px;
+}
+
+.baseveo-studio .change-bar p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.baseveo-studio .side-panel {
+  position: fixed;
+  inset: 0 0 0 auto;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: min(30rem, 100vw);
+  padding: 20px;
+  overflow-y: auto;
+  background: var(--surface);
+  border-left: 1px solid var(--line-strong);
+  box-shadow: 0 0 24px rgb(6 27 45 / 14%);
+}
+
+.baseveo-studio .side-panel > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.studio-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgb(6 27 45 / 45%);
+}
+
+.studio-overlay > div {
+  max-width: 30rem;
+  padding: 20px;
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 12px;
+}
+
 .baseveo-studio .pages {
   display: flex;
   align-items: center;
@@ -474,19 +567,15 @@
 
 /* Forms inside screens */
 
-.baseveo-studio .row-form {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+.baseveo-studio .row-form,
+.baseveo-studio .row-form .field {
+  display: flex;
+  flex-direction: column;
   gap: 14px;
-  padding: 18px;
-  margin-bottom: 16px;
-  background: var(--surface);
-  border: 1.5px solid var(--ink);
-  border-radius: 12px;
 }
 
-.baseveo-studio .row-form .actions {
-  grid-column: 1 / -1;
+.baseveo-studio .row-form .field {
+  gap: 6px;
 }
 
 .baseveo-studio .bucket-form {

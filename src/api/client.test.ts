@@ -1,6 +1,6 @@
 import { testClient } from '../test-support/client';
 import { fakeFetch } from '../test-support/fakeFetch';
-import { ApiError, createApiClient } from './client';
+import { ApiError, createApiClient, outcomeUnknown } from './client';
 import { sameOriginTransport } from './transport';
 
 /** The transport of the self-hosted image, answering through fetchFunction. */
@@ -21,14 +21,32 @@ describe('createApiClient', () => {
     expect(fake.calls[0]?.credentials).toBeUndefined();
   });
 
-  it('targets a row by its primary key when updating', async () => {
-    const fake = fakeFetch({ 'PATCH /rest/v1/todos': { body: [] } });
+  it('runs statements with their values apart, and says which one failed', async () => {
+    const fake = fakeFetch({
+      'POST /meta/v1/query': {
+        status: 400,
+        body: { error: 'query_failed', message: 'duplicate key', code: '23505', statement: 1 },
+      },
+    });
+    const statements = [
+      { query: 'DELETE FROM "public"."todos" WHERE "id" = $1', params: ['4'] },
+      { query: 'UPDATE "public"."todos" SET "done" = $1 WHERE "id" = $2', params: [null, '5'] },
+    ];
 
-    await testClient(fake.fetch).updateRow('todos', { id: 4 }, { done: 'true' });
+    const failure: unknown = await testClient(fake.fetch)
+      .runStatements(statements)
+      .catch((caught: unknown) => caught);
 
-    const call = fake.calls[0];
-    expect(call?.url.searchParams.get('id')).toBe('eq.4');
-    expect(call?.body).toEqual({ done: 'true' });
+    expect(fake.calls[0]?.body).toEqual({ statements });
+    expect(failure).toBeInstanceOf(ApiError);
+    expect((failure as ApiError).statement).toBe(1);
+  });
+
+  it('tells a refused write from one whose answer was lost', () => {
+    expect(outcomeUnknown(new ApiError(400, 'query_failed', 'x'))).toBe(false);
+    expect(outcomeUnknown(new ApiError(503, 'query_timeout', 'x'))).toBe(false);
+    expect(outcomeUnknown(new ApiError(504, 'gateway_timeout', 'x'))).toBe(true);
+    expect(outcomeUnknown(new ApiError(0, 'network_error', 'x'))).toBe(true);
   });
 
   it('reads a page of the rows that filters keep, sorted, with their number', async () => {

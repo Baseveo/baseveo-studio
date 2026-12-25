@@ -1,59 +1,54 @@
 import { useState, type SubmitEvent } from 'react';
 
-import type { Column, Row } from '../api/schemas';
-import { fieldsFromRow, type FieldState, type FormFields } from './rowValues';
+import type { Column } from '../api/schemas';
+import { FieldInput } from './FieldInput';
+import type { FieldState, FormFields } from './rowValues';
 
 interface RowFormProps {
   readonly columns: readonly Column[];
-  /** The row being edited; undefined for a new row. */
-  readonly row?: Row;
-  /** Saves the fields; resolves to an error message, or null once saved. */
-  readonly onSave: (fields: FormFields) => Promise<string | null>;
+  /** What the form opens with. */
+  readonly initial: FormFields;
+  /** Whether the row exists, and is edited, or is a new one. */
+  readonly existing: boolean;
+  /** Keeps the fields for the next save; returns why it cannot, or null. */
+  readonly onKeep: (fields: FormFields) => string | null;
   readonly onCancel: () => void;
 }
 
-/** Form to insert a row or edit one, one field per writable column. */
-export function RowForm({ columns, row, onSave, onCancel }: RowFormProps) {
-  const [fields, setFields] = useState<FormFields>(() => fieldsFromRow(columns, row));
+/** Form of a whole row, one field per writable column. */
+export function RowForm({ columns, initial, existing, onKeep, onCancel }: RowFormProps) {
+  const [fields, setFields] = useState(initial);
   const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-  const editing = row !== undefined;
 
-  function change(name: string, update: Partial<FieldState>) {
-    setFields((current) => ({
-      ...current,
-      [name]: { text: '', isNull: false, ...current[name], ...update },
-    }));
+  function change(name: string, field: FieldState) {
+    setFields((current) => ({ ...current, [name]: field }));
   }
 
-  async function submit(event: SubmitEvent<HTMLFormElement>) {
+  function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    setSaving(true);
-    setError(await onSave(fields));
-    setSaving(false);
+    setError(onKeep(fields));
   }
 
   return (
-    <form
-      className="row-form"
-      aria-label={editing ? 'Edit row' : 'New row'}
-      onSubmit={(event) => void submit(event)}
-    >
+    <form className="row-form" aria-label={existing ? 'Edit row' : 'New row'} onSubmit={submit}>
       {columns.map((column) => {
         const field = fields[column.name] ?? { text: '', isNull: false };
-        // Keys identify the row being edited; identity values come from a sequence.
-        const locked = editing && column.identity;
+        // Identity values come from a sequence.
+        const locked = existing && column.identity;
         const hint = column.identity ? 'automatic' : (column.default ?? undefined);
         return (
           <div className="field" key={column.name}>
             <label>
-              {column.name} <small>{column.type}</small>
-              <input
-                value={field.text}
-                placeholder={editing ? undefined : hint}
+              <span>
+                {column.name} <small>{column.type}</small>
+              </span>
+              <FieldInput
+                column={column}
+                field={field}
+                placeholder={existing ? undefined : hint}
                 disabled={locked || field.isNull}
-                onChange={(event) => {
-                  change(column.name, { text: event.target.value });
+                onChange={(text) => {
+                  change(column.name, { ...field, text });
                 }}
               />
             </label>
@@ -63,7 +58,7 @@ export function RowForm({ columns, row, onSave, onCancel }: RowFormProps) {
                   type="checkbox"
                   checked={field.isNull}
                   onChange={(event) => {
-                    change(column.name, { isNull: event.target.checked });
+                    change(column.name, { ...field, isNull: event.target.checked });
                   }}
                 />
                 NULL ({column.name})
@@ -74,9 +69,7 @@ export function RowForm({ columns, row, onSave, onCancel }: RowFormProps) {
       })}
       {error !== null && <p role="alert">{error}</p>}
       <div className="actions">
-        <button type="submit" disabled={saving}>
-          {editing ? 'Save' : 'Add'}
-        </button>
+        <button type="submit">{existing ? 'Keep changes' : 'Add row'}</button>
         <button type="button" onClick={onCancel}>
           Cancel
         </button>

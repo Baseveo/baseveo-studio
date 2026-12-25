@@ -13,10 +13,20 @@ import { TableView } from '../tables/TableView';
 interface OpenTableProps {
   readonly client: ApiClient;
   readonly table: Table;
+  readonly onUnsaved?: (unsaved: boolean) => void;
 }
 
 /** Table open on its first page, without filters. */
-export function OpenTable({ client, table }: OpenTableProps) {
+export function OpenTable({ client, table, onUnsaved = () => undefined }: OpenTableProps) {
   const [query, setQuery] = useState(defaultRowQuery);
-  return <TableView client={client} table={table} query={query} onQueryChange={setQuery} />;
+  return (
+    <TableView
+      client={client}
+      schema="public"
+      table={table}
+      query={query}
+      onQueryChange={setQuery}
+      onUnsaved={onUnsaved}
+    />
+  );
 }
