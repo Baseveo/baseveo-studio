@@ -5,11 +5,17 @@
 
 /** One answer of the fake gateway: JSON, file contents, or nothing for a 204. */
 export type FakeResponse =
-  | { readonly status?: number; readonly body: unknown }
+  | {
+      readonly status?: number;
+      readonly body: unknown;
+      readonly headers?: Readonly<Record<string, string>>;
+    }
   | { readonly status?: number; readonly file: string }
   | { readonly status: 204 }
   /** Never answers: the call only ends when its signal aborts. */
-  | { readonly hang: true };
+  | { readonly hang: true }
+  /** Answers when the test decides, to order answers that cross. */
+  | { readonly after: Promise<unknown>; readonly status?: number; readonly body: unknown };
 
 /** A call the fake received. */
 export interface RecordedCall {
@@ -61,13 +67,19 @@ export function fakeFetch(routes: Record<string, FakeResponse | FakeResponse[]>)
         });
       });
     }
+    if ('after' in answer) {
+      // Ignores the signal, as an answer already on its way does.
+      return answer.after.then(() => Response.json(answer.body, { status: answer.status ?? 200 }));
+    }
     if ('file' in answer) {
       return Promise.resolve(new Response(answer.file, { status: answer.status ?? 200 }));
     }
     if (!('body' in answer)) {
       return Promise.resolve(new Response(null, { status: answer.status }));
     }
-    return Promise.resolve(Response.json(answer.body, { status: answer.status ?? 200 }));
+    return Promise.resolve(
+      Response.json(answer.body, { status: answer.status ?? 200, headers: answer.headers ?? {} }),
+    );
   };
 
   return { fetch: fetchFunction, calls };

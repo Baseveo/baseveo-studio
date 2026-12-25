@@ -4,8 +4,8 @@ import type { Table } from '../api/schemas';
 import { SqlEditor } from '../sql/SqlEditor';
 import { testClient } from '../test-support/client';
 import { fakeFetch } from '../test-support/fakeFetch';
+import { OpenTable } from '../test-support/OpenTable';
 import { column } from '../test-support/tables';
-import { TableView } from './TableView';
 
 // The rest service sends numeric and bigint values as strings holding every digit.
 // 2^53 + 1 and 2^53 are the same JavaScript number, so a key that went through Number would
@@ -31,7 +31,7 @@ const rows = [
 
 async function showPayments(routes: Parameters<typeof fakeFetch>[0]) {
   const fake = fakeFetch({ 'GET /rest/v1/payments': { body: rows }, ...routes });
-  render(<TableView client={testClient(fake.fetch)} table={paymentsTable} />);
+  render(<OpenTable client={testClient(fake.fetch)} table={paymentsTable} />);
   await screen.findByText('19.90');
   return fake;
 }

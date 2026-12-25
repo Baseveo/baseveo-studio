@@ -20,7 +20,7 @@ export interface StudioProps {
   readonly transport: Transport;
   /** The schema the rest service exposes; Studio edits rows of this schema only. */
   readonly schema: string;
-  /** The current path and how to move, from the host's URL. */
+  /** The current path, with its query, and how to move, from the host's URL. */
   readonly location: StudioLocation;
   /** The host's top bar: project name and actions, or the organization and project switcher. */
   readonly topBar?: ReactNode;
@@ -46,8 +46,9 @@ export function Studio({ transport, schema, location, topBar, hostLinks = [] }: 
             client={client}
             schema={schema}
             selectedName={route.table}
-            onSelect={(table) => {
-              location.navigate(routePath({ screen: 'tables', schema, table }));
+            query={route.query}
+            onOpen={(table, query) => {
+              location.navigate(routePath({ screen: 'tables', schema, table, query }));
             }}
           />
         );
@@ -60,9 +61,11 @@ export function Studio({ transport, schema, location, topBar, hostLinks = [] }: 
         <SchemaPage
           client={client}
           schema={schema}
-          tableHref={(table) => location.href(routePath({ screen: 'tables', schema, table }))}
+          tableHref={(table) =>
+            location.href(routePath({ screen: 'tables', schema, table, query: '' }))
+          }
           onOpenTable={(table) => {
-            location.navigate(routePath({ screen: 'tables', schema, table }));
+            location.navigate(routePath({ screen: 'tables', schema, table, query: '' }));
           }}
         />
       );

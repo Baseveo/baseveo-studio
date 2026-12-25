@@ -18,23 +18,23 @@ function subscribe(onChange: () => void): () => void {
   };
 }
 
-function currentPathname(): string {
-  return window.location.pathname;
+function currentPath(): string {
+  return `${window.location.pathname}${window.location.search}`;
 }
 
 /** Studio's location in the browser's address, under basePath. */
 export function useBrowserLocation(basePath: string): StudioLocation {
-  const pathname = useSyncExternalStore(subscribe, currentPathname);
+  const current = useSyncExternalStore(subscribe, currentPath);
   return useMemo(
     () => ({
       // An address outside the base path opens the default screen.
-      path: relativePath(basePath, pathname) ?? '/',
+      path: relativePath(basePath, current) ?? '/',
       href: (path) => absolutePath(basePath, path),
       navigate: (path) => {
         window.history.pushState(null, '', absolutePath(basePath, path));
         window.dispatchEvent(new Event(navigatedEvent));
       },
     }),
-    [basePath, pathname],
+    [basePath, current],
   );
 }

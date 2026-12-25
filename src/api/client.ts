@@ -27,6 +27,7 @@ import {
   type User,
   type UsersPage,
 } from './schemas';
+import { filterParameter, type RowFilter, type SortKey } from '../tables/rowQuery';
 import { createFunctionsApi, type FunctionsApi } from './functions';
 import type { Transport } from './transport';
 
@@ -58,12 +59,23 @@ export class ApiError extends Error {
   }
 }
 
-/** Options of a page of rows. */
+/** Which rows of a table to read. */
 export interface RowPage {
   readonly limit: number;
   readonly offset: number;
-  /** Columns to sort by, ascending, so pages stay stable. */
-  readonly orderBy: readonly string[];
+  readonly filters: readonly RowFilter[];
+  /** Sort keys, the primary key last, so pages stay stable. */
+  readonly order: readonly SortKey[];
+  /** The rest service's select list; every column as it is when undefined. */
+  readonly select?: string | undefined;
+  /** How to count the rows the filters keep: an estimate is quick on a large table. */
+  readonly count: 'estimated' | 'exact';
+}
+
+/** Rows read, and how many the filters keep in all; null when the service did not say. */
+export interface RowsRead {
+  readonly rows: Row[];
+  readonly total: number | null;
 }
 
 /** Values identifying one row: its primary key columns. */
@@ -93,7 +105,7 @@ export interface ApiClient {
   listPolicies(schema: string): Promise<Policy[]>;
   /** Runs script; aborting signal closes the request, which makes Postgres stop the script. */
   runQuery(script: string, signal?: AbortSignal): Promise<QueryResult[]>;
-  readRows(table: string, page: RowPage): Promise<Row[]>;
+  readRows(table: string, page: RowPage, signal?: AbortSignal): Promise<RowsRead>;
   insertRow(table: string, values: Row): Promise<Row[]>;
   updateRow(table: string, key: RowKey, values: Row): Promise<Row[]>;
   deleteRow(table: string, key: RowKey): Promise<Row[]>;
@@ -258,15 +270,31 @@ export function createApiClient(transport: Transport): ApiClient {
       );
       return body.results;
     },
-    readRows(table, page) {
+    async readRows(table, page, signal) {
       const parameters = new URLSearchParams({
         limit: String(page.limit),
         offset: String(page.offset),
       });
-      if (page.orderBy.length > 0) {
-        parameters.set('order', page.orderBy.join(','));
+      if (page.select !== undefined) {
+        parameters.set('select', page.select);
       }
-      return call('GET', `${tablePath(table)}?${parameters.toString()}`, rowsSchema);
+      if (page.order.length > 0) {
+        parameters.set(
+          'order',
+          page.order.map((key) => `${key.column}.${key.direction}`).join(','),
+        );
+      }
+      for (const filter of page.filters) {
+        parameters.append(...filterParameter(filter));
+      }
+      const response = await send('GET', `${tablePath(table)}?${parameters.toString()}`, {
+        signal,
+        headers: { Prefer: `count=${page.count}` },
+      });
+      return {
+        rows: await parseAnswer(response, rowsSchema),
+        total: totalOf(response.headers.get('Content-Range')),
+      };
     },
     insertRow(table, values) {
       return call('POST', tablePath(table), rowsSchema, values);
@@ -352,6 +380,12 @@ export async function parseAnswer<Schema extends z.ZodType>(
     throw new ApiError(response.status, 'unexpected_response', 'Unexpected server response.');
   }
   return parsed.data;
+}
+
+/** The total at the end of a Content-Range such as "0-49/134"; null without one. */
+function totalOf(contentRange: string | null): number | null {
+  const total = /\/(\d+)$/.exec(contentRange ?? '')?.[1];
+  return total === undefined ? null : Number(total);
 }
 
 /** Escapes each part of a file name but keeps its slashes, which the storage path expects. */

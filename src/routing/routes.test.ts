@@ -2,7 +2,7 @@ import { parseRoute, routePath } from './routes';
 
 describe('parseRoute', () => {
   it('opens the table editor on an empty path', () => {
-    expect(parseRoute('/')).toEqual({ screen: 'tables', schema: null, table: null });
+    expect(parseRoute('/')).toEqual({ screen: 'tables', schema: null, table: null, query: '' });
   });
 
   it('reads the schema and table of a table address, escapes included', () => {
@@ -10,6 +10,7 @@ describe('parseRoute', () => {
       screen: 'tables',
       schema: 'public',
       table: 'my notes',
+      query: '',
     });
   });
 
@@ -40,7 +41,18 @@ describe('parseRoute', () => {
 
 describe('routePath', () => {
   it('escapes the table name so that the address reads back the same', () => {
-    const route = { screen: 'tables', schema: 'public', table: 'a/b c' } as const;
+    const route = { screen: 'tables', schema: 'public', table: 'a/b c', query: '' } as const;
+
+    expect(parseRoute(routePath(route))).toEqual(route);
+  });
+
+  it('keeps the filters and sort of a table, whatever they hold', () => {
+    const route = {
+      screen: 'tables',
+      schema: 'public',
+      table: 'todos',
+      query: 'filter=url:like:*?a=/b*&page=2',
+    } as const;
 
     expect(parseRoute(routePath(route))).toEqual(route);
   });

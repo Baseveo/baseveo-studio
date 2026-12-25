@@ -1,8 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import { errorMessage, type ApiClient } from '../api/client';
 import type { Row, Table } from '../api/schemas';
+import { FilterBar } from './FilterBar';
+import { Pager } from './Pager';
 import { RowForm } from './RowForm';
+import type { RowQuery } from './rowQuery';
 import {
   buildInsert,
   buildUpdate,
@@ -12,45 +15,27 @@ import {
   rowKey,
   type FormFields,
 } from './rowValues';
-
-/** Rows per page of the grid. */
-export const pageSize = 50;
+import { SortHeader } from './SortHeader';
+import { useRows } from './useRows';
 
 interface TableViewProps {
   readonly client: ApiClient;
   readonly table: Table;
+  /** The filters, sort and page shown. */
+  readonly query: RowQuery;
+  readonly onQueryChange: (query: RowQuery) => void;
 }
 
 type Editing = { mode: 'insert' } | { mode: 'edit'; row: Row } | null;
 
 /** Rows of one table, a page at a time, with insert, edit and delete when the table allows it. */
-export function TableView({ client, table }: TableViewProps) {
-  const [rows, setRows] = useState<Row[]>([]);
-  const [offset, setOffset] = useState(0);
+export function TableView({ client, table, query, onQueryChange }: TableViewProps) {
+  const { shown, error: loadError, loading, reload } = useRows(client, table, query);
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<Editing>(null);
   const [pendingDelete, setPendingDelete] = useState<Row | null>(null);
   const editable = canEditRows(table);
   const columns = formColumns(table);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      setRows(
-        await client.readRows(table.name, { limit: pageSize, offset, orderBy: table.primary_key }),
-      );
-      setError(null);
-    } catch (caught) {
-      setRows([]);
-      setError(errorMessage(caught));
-    }
-    setLoading(false);
-  }, [client, table, offset]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
 
   async function save(fields: FormFields): Promise<string | null> {
     if (editing === null) {
@@ -73,7 +58,7 @@ export function TableView({ client, table }: TableViewProps) {
       return errorMessage(caught);
     }
     setEditing(null);
-    await load();
+    reload();
     return null;
   }
 
@@ -81,7 +66,8 @@ export function TableView({ client, table }: TableViewProps) {
     try {
       await client.deleteRow(table.name, rowKey(table, row));
       setPendingDelete(null);
-      await load();
+      setError(null);
+      reload();
     } catch (caught) {
       setError(errorMessage(caught));
     }
@@ -122,6 +108,14 @@ export function TableView({ client, table }: TableViewProps) {
         />
       )}
 
+      <FilterBar
+        columns={table.columns}
+        filters={query.filters}
+        error={loadError}
+        onChange={(filters) => {
+          onQueryChange({ ...query, filters, page: 1 });
+        }}
+      />
       {error !== null && <p role="alert">{error}</p>}
 
       <div className="grid">
@@ -129,16 +123,22 @@ export function TableView({ client, table }: TableViewProps) {
           <thead>
             <tr>
               {table.columns.map((column) => (
-                <th key={column.name} scope="col">
-                  {column.name} <small>{column.type}</small>
-                </th>
+                <SortHeader
+                  key={column.name}
+                  column={column}
+                  order={query.order}
+                  onSort={(order) => {
+                    onQueryChange({ ...query, order, page: 1 });
+                  }}
+                />
               ))}
               {editable && <th scope="col">Actions</th>}
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => {
-              const key = JSON.stringify(editable ? rowKey(table, row) : row);
+            {shown.rows.map((row, index) => {
+              // Without a primary key, two rows can be the same.
+              const key = editable ? JSON.stringify(rowKey(table, row)) : index;
               return (
                 <tr key={key}>
                   {table.columns.map((column) => {
@@ -194,32 +194,10 @@ export function TableView({ client, table }: TableViewProps) {
             })}
           </tbody>
         </table>
-        {!loading && rows.length === 0 && error === null && <p>No rows.</p>}
+        {!loading && shown.rows.length === 0 && loadError === null && <p>No rows.</p>}
       </div>
 
-      <nav aria-label="Pages" className="pages">
-        <button
-          type="button"
-          disabled={offset === 0 || loading}
-          onClick={() => {
-            setOffset(Math.max(0, offset - pageSize));
-          }}
-        >
-          Previous
-        </button>
-        <span>
-          Rows {rows.length === 0 ? 0 : offset + 1} to {offset + rows.length}
-        </span>
-        <button
-          type="button"
-          disabled={rows.length < pageSize || loading}
-          onClick={() => {
-            setOffset(offset + pageSize);
-          }}
-        >
-          Next
-        </button>
-      </nav>
+      <Pager shown={shown} query={query} loading={loading} onChange={onQueryChange} />
     </section>
   );
 }
