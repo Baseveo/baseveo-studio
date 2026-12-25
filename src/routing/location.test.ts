@@ -8,6 +8,7 @@ describe('relativePath', () => {
   it('removes a project base path, as the cloud console mounts Studio', () => {
     expect(relativePath('/project/abc', '/project/abc/sql')).toBe('/sql');
     expect(relativePath('/project/abc/', '/project/abc')).toBe('/');
+    expect(relativePath('/project/abc', '/project/abc?page=2')).toBe('/?page=2');
   });
 
   it('refuses a path outside the base path, even one sharing its start', () => {

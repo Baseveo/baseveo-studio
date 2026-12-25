@@ -18,10 +18,10 @@ Its project screens are also those of the cloud console: this repository publish
 
 - `src/index.ts`: entry of the `@baseveo/studio` package; `vite.package.config.ts` and `tsconfig.package.json` build it. Its stylesheet is `src/styles.css`, every rule scoped to `.baseveo-studio`; `src/fonts.css` loads the fonts
 - `src/studio`: the `Studio` component (sidebar and screen of the current route) and its sidebar
-- `src/routing`: screens and their paths (`/tables/<schema>/<table>`, `/sql`, `/schema`, `/users`, `/policies`, `/files`, `/functions/<name>`), relative to the host's base path
+- `src/routing`: screens and their paths (`/tables/<schema>/<table>`, `/sql`, `/schema`, `/users`, `/policies`, `/files`, `/functions/<name>`), relative to the host's base path; a table's query holds its filters, sort and page
 - `src/api`: HTTP client for the gateway (`client.ts`), the transport a host gives it (`transport.ts`) and zod schemas of the responses (`schemas.ts`). Studio does not use the `@baseveo/baseveo-js` SDK yet: it is not published on npm, and CI only has this repo.
 - `src/app`: the self-hosted host, built into the image: settings read from `/api/config`, the same-origin transport, top bar, location from the browser's history
-- `src/tables`: table list, paginated grid, row form, value conversions (`rowValues.ts`)
+- `src/tables`: table list, grid and its rows (`useRows.ts` drops the answers that are no longer the current request's), filters, sort and page in the address and in the rest query (`rowQuery.ts`), row form, value conversions (`rowValues.ts`)
 - `src/sql`: SQL editor and result display
 - `src/users`: paginated account list, search by email, creation and deletion
 - `src/schema`: schema view; `schemaLayout.ts` places the tables and draws the references with fixed sizes, without measuring the page

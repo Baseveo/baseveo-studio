@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 import { fakeFetch } from '../test-support/fakeFetch';
 import { todosTable } from '../test-support/tables';
@@ -54,6 +54,28 @@ describe('App', () => {
 
     const tables = await screen.findByRole('navigation', { name: 'Tables' });
     expect(within(tables).getByRole('button', { current: true }).textContent).toBe('notes');
+  });
+
+  it('keeps the filters and sort of a table in the address, and forgets them on another', async () => {
+    const notes = { ...todosTable, name: 'notes' };
+    window.history.replaceState(null, '', '/tables/public/todos?filter=title:ilike:mi*');
+    const fake = showApp({
+      'GET /api/meta/v1/schemas/public/tables': { body: { tables: [todosTable, notes] } },
+      'GET /api/rest/v1/todos': { body: [] },
+      'GET /api/rest/v1/notes': { body: [] },
+    });
+
+    fireEvent.click(await screen.findByRole('button', { name: /^title/ }));
+
+    expect(window.location.search).toBe('?filter=title:ilike:mi*&order=title.asc');
+    await waitFor(() => {
+      expect(fake.calls.at(-1)?.url.searchParams.get('order')).toBe('title.asc,id.asc');
+    });
+    expect(fake.calls.at(-1)?.url.searchParams.get('title')).toBe('ilike.mi*');
+
+    fireEvent.click(screen.getByRole('button', { name: 'notes' }));
+
+    expect(window.location.pathname + window.location.search).toBe('/tables/public/notes');
   });
 
   it('gives each screen its address', async () => {

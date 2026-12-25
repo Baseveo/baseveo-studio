@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { errorMessage, type ApiClient } from '../api/client';
 import type { Table } from '../api/schemas';
+import { parseRowQuery, writeRowQuery } from './rowQuery';
 import { TableList } from './TableList';
 import { TableView } from './TableView';
 
@@ -10,13 +11,17 @@ interface TablesPageProps {
   readonly schema: string;
   /** The table to open, from the URL; null opens the first one. */
   readonly selectedName: string | null;
-  readonly onSelect: (name: string) => void;
+  /** The filters, sort and page of the table, as the URL writes them. */
+  readonly query: string;
+  /** Opens a table, with the filters, sort and page of query. */
+  readonly onOpen: (name: string, query: string) => void;
 }
 
 /** Table editor: the tables of the schema beside the rows of the selected one. */
-export function TablesPage({ client, schema, selectedName, onSelect }: TablesPageProps) {
+export function TablesPage({ client, schema, selectedName, query, onOpen }: TablesPageProps) {
   const [tables, setTables] = useState<Table[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const rowQuery = useMemo(() => parseRowQuery(query), [query]);
 
   useEffect(() => {
     let current = true;
@@ -49,14 +54,31 @@ export function TablesPage({ client, schema, selectedName, onSelect }: TablesPag
   return (
     <div className="tables-page">
       <aside>
-        <TableList tables={tables} selectedName={selected?.name ?? null} onSelect={onSelect} />
+        <TableList
+          tables={tables}
+          selectedName={selected?.name ?? null}
+          onSelect={(name) => {
+            // Filters and sort name columns of the table that is left.
+            onOpen(name, '');
+          }}
+        />
       </aside>
       {selected === undefined && selectedName !== null && (
         <p role="alert">
           There is no table {selectedName} in {schema}.
         </p>
       )}
-      {selected !== undefined && <TableView key={selected.name} client={client} table={selected} />}
+      {selected !== undefined && (
+        <TableView
+          key={selected.name}
+          client={client}
+          table={selected}
+          query={rowQuery}
+          onQueryChange={(next) => {
+            onOpen(selected.name, writeRowQuery(next));
+          }}
+        />
+      )}
     </div>
   );
 }

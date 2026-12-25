@@ -2,8 +2,8 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 
 import { testClient } from '../test-support/client';
 import { fakeFetch } from '../test-support/fakeFetch';
+import { OpenTable } from '../test-support/OpenTable';
 import { todosTable } from '../test-support/tables';
-import { TableView } from './TableView';
 
 const rows = [
   { id: 1, title: 'milk', done: null },
@@ -12,7 +12,7 @@ const rows = [
 
 async function showTodos(routes: Parameters<typeof fakeFetch>[0], table = todosTable) {
   const fake = fakeFetch({ 'GET /rest/v1/todos': { body: rows }, ...routes });
-  render(<TableView client={testClient(fake.fetch)} table={table} />);
+  render(<OpenTable client={testClient(fake.fetch)} table={table} />);
   await screen.findByText('milk');
   return fake;
 }

@@ -31,19 +31,32 @@ describe('createApiClient', () => {
     expect(call?.body).toEqual({ done: 'true' });
   });
 
-  it('reads a page of rows in primary key order', async () => {
-    const fake = fakeFetch({ 'GET /rest/v1/todos': { body: [] } });
+  it('reads a page of the rows that filters keep, sorted, with their number', async () => {
+    const fake = fakeFetch({
+      'GET /rest/v1/todos': { body: [{ id: 1 }], headers: { 'Content-Range': '100-100/134' } },
+    });
 
-    await testClient(fake.fetch).readRows('todos', {
+    const read = await testClient(fake.fetch).readRows('todos', {
       limit: 50,
       offset: 100,
-      orderBy: ['shop', 'id'],
+      filters: [
+        { column: 'id', operator: 'gt', value: '1' },
+        { column: 'id', operator: 'lt', value: '9' },
+      ],
+      order: [
+        { column: 'shop', direction: 'desc' },
+        { column: 'id', direction: 'asc' },
+      ],
+      count: 'estimated',
     });
 
     const parameters = fake.calls[0]?.url.searchParams;
     expect(parameters?.get('limit')).toBe('50');
     expect(parameters?.get('offset')).toBe('100');
-    expect(parameters?.get('order')).toBe('shop,id');
+    expect(parameters?.get('order')).toBe('shop.desc,id.asc');
+    expect(parameters?.getAll('id')).toEqual(['gt.1', 'lt.9']);
+    expect(fake.calls[0]?.headers['Prefer']).toBe('count=estimated');
+    expect(read).toEqual({ rows: [{ id: 1 }], total: 134 });
   });
 
   it('turns an error body into an ApiError with its Postgres details', async () => {

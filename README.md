@@ -1,6 +1,6 @@
 # baseveo-studio
 
-Baseveo's web dashboard. Today: table editor (list, add, edit, delete rows), SQL editor (cancel, history), schema view (tables, primary keys and the references between them), users (search, create, delete), access policies (row level security per table, policies created from templates, edited or deleted, with the SQL shown before it runs and copied for a migration) edge functions (code, versions, secrets, logs, try a call) and files (buckets with their visibility, size limit and allowed types; upload, download, delete). Coming: logs.
+Baseveo's web dashboard. Today: table editor (filter, sort, add, edit, delete rows), SQL editor (cancel, history), schema view (tables, primary keys and the references between them), users (search, create, delete), access policies (row level security per table, policies created from templates, edited or deleted, with the SQL shown before it runs and copied for a migration) edge functions (code, versions, secrets, logs, try a call) and files (buckets with their visibility, size limit and allowed types; upload, download, delete). Coming: logs.
 
 The same screens will be those of the Baseveo Cloud console: this repository also publishes them as the `@baseveo/studio` package, which the console mounts. Self-hosters use the image below.
 
@@ -33,7 +33,7 @@ pnpm install && pnpm dev
 
 Vite sends `/api/` to that stack's Studio, which adds the key (`STUDIO_DEV_API` names another one).
 
-Each screen has its address (`/tables/public/todos`, `/sql`, `/schema`, `/users`, `/policies`, `/files`, `/functions/send-email`), which can be bookmarked or shared.
+Each screen has its address (`/tables/public/todos`, `/sql`, `/schema`, `/users`, `/policies`, `/files`, `/functions/send-email`), which can be bookmarked or shared. A table's address holds its filters, sort and page too: `/tables/public/todos?filter=email:ilike:*@acme.com&order=created_at.desc`.
 
 ## The package
 
@@ -54,7 +54,7 @@ import '@baseveo/studio/styles.css';
 ```
 
 - `transport`: the base URL the gateway routes are appended to, the headers that carry the credentials, and `credentials: 'include'` for a host that signs in with a cookie. The `service_role` key stays on the host's server, which adds it: `sameOriginTransport` is the image's.
-- `location`: the path relative to the host's base path, the `href` of a path, and `navigate`. The host owns the URL.
+- `location`: the path relative to the host's base path **with its query** (`/tables/public/todos?page=2`), the `href` of a path, and `navigate`. The host owns the URL. A host whose `path` leaves the query out shows tables without their filters, sort and page.
 - `topBar` and `hostLinks`: what the host shows around the screens.
 
 It is published with each version on the organization's GitHub Packages npm registry. `react` and `react-dom` 19 are peer dependencies.
@@ -66,6 +66,7 @@ Studio is released with Baseveo: the same `vX.Y.Z` tag as the services, tested w
 ## Things to know
 
 - Rows go through `/rest/v1` with the `service_role` key: RLS filters nothing. Only tables with a primary key can be edited; views and tables without a key are read-only.
+- Filters and sort are applied by the rest service, still without RLS. All the filters must hold. In `like` and `ilike`, `*` stands for any text, and `%` and `_` for themselves; `in` takes values separated by commas, in double quotes when they hold one. A click on a header sorts, Shift and a click adds a column to the sort; the primary key always comes last, so that pages stay stable. "About N rows" is the exact number on a small table and the planner's estimate on a large one.
 - `numeric` and `bigint` values are shown, edited, filtered and used as row keys as the strings the services send, with every digit: a key beyond 2^53 edits its own row, never its neighbour, and an amount such as `19.90` keeps its zero. Rows are sorted by Postgres, on the column's own type.
 - Fields are sent as text and converted by Postgres to the column's type; an empty field when adding keeps the default value, the NULL checkbox sends `null`, and `json` and `jsonb` columns expect JSON.
 - The SQL editor goes through `/meta/v1/query`: the script runs as the database owner, without RLS, in a transaction. `Ctrl+Enter` or `Cmd+Enter` runs it. Cancel closes the request, which makes Postgres stop the script and roll back what it had not committed. The last 50 scripts run are kept in the browser's `localStorage`, one list per project, and not in the database: a script can hold a secret, such as a role's password.
